@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Минутка перезагрузки</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="wave_shapes.js"></script>
+  <style>
+    :root {
+      --wave: #00A86B;
+      --wave-soft: rgba(0, 168, 107, 0.22);
+      --bg: var(--tg-theme-bg-color, #f4f6f8);
+      --text: var(--tg-theme-text-color, #1a1a1a);
+      --hint: var(--tg-theme-hint-color, #6b7280);
+      --btn: var(--tg-theme-button-color, #00A86B);
+      --btn-text: var(--tg-theme-button-text-color, #fff);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); padding: 10px 12px 20px; }
+    h1 { font-size: 1.05rem; text-align: center; margin: 0 0 8px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+    .tabs button { flex: 1 1 45%; border: none; border-radius: 10px; padding: 8px 4px; font-size: 0.66rem; background: var(--wave-soft); }
+    .tabs button.active { background: var(--wave); color: var(--btn-text); font-weight: 600; }
+    .panel { display: none; position: relative; }
+    .panel.active { display: block; }
+    .hint { font-size: 0.76rem; color: var(--hint); text-align: center; margin: 6px 0; line-height: 1.35; }
+    .banner { text-align: center; font-weight: 600; font-size: 0.82rem; margin-bottom: 6px; }
+    canvas.game { display: block; width: 100%; max-width: 420px; margin: 0 auto; border-radius: 14px; background: var(--wave-soft); touch-action: none; }
+    .score { text-align: center; font-size: 0.82rem; margin: 6px 0; }
+    .tetris-controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; max-width: 420px; margin: 8px auto; }
+    .tetris-controls button { border: none; border-radius: 11px; padding: 11px 4px; font-size: 1rem; background: var(--wave-soft); }
+    .tetris-controls .wide { grid-column: span 2; font-size: 0.82rem; font-weight: 600; }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: #0009;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      z-index: 10;
+      border-radius: 14px;
+    }
+    .overlay.full { position: fixed; inset: 0; border-radius: 0; z-index: 40; }
+    .overlay.hidden { display: none; }
+    .card { background: var(--bg); border-radius: 16px; padding: 18px 14px; max-width: 320px; text-align: center; line-height: 1.4; font-size: 0.88rem; }
+    .preview { width: 88px; height: 88px; margin: 0 auto 12px; border-radius: 50%; background: radial-gradient(circle at 28% 22%, #fffe, var(--wave)); box-shadow: 0 0 28px var(--wave-soft); animation: bob 2.4s ease-in-out infinite; }
+    @keyframes bob { 50% { transform: scale(1.06); } }
+    .card button { width: 100%; border: none; border-radius: 12px; padding: 11px; margin-top: 8px; font-weight: 600; cursor: pointer; }
+    .card .primary { background: var(--btn); color: var(--btn-text); }
+    .card .ghost { background: transparent; border: 1px solid var(--wave); color: var(--text); }
+    .rec { font-size: 0.78rem; color: var(--hint); margin-top: 8px; }
+    #global-start { position: fixed; inset: 0; z-index: 50; }
+  </style>
+</head>
+<body>
+  <h1>🎮 Минутка перезагрузки</h1>
+  <div class="tabs">
+    <button type="button" data-tab="drops" class="active">💧 Ловец</button>
+    <button type="button" data-tab="bubbles">🫧 Пузырьки</button>
+    <button type="button" data-tab="tetris">🧩 Тетрис</button>
+  </div>
+
+  <section id="panel-drops" class="panel active">
+    <div class="banner" id="drops-banner"></div>
+    <canvas id="drops-canvas" class="game" width="360" height="400"></canvas>
+    <p class="score" id="drops-score">Поймано: 0 · ❤️❤️❤️</p>
+    <div class="overlay hidden" id="drops-local"></div>
+  </section>
+
+  <section id="panel-bubbles" class="panel">
+    <div class="banner" id="bubbles-banner"></div>
+    <canvas id="bubbles-canvas" class="game" width="360" height="420"></canvas>
+    <p class="score" id="bubbles-score">Шарики волны: 0</p>
+    <div class="overlay hidden" id="bubbles-local"></div>
+  </section>
+
+  <section id="panel-tetris" class="panel">
+    <div class="banner" id="tetris-banner"></div>
+    <p class="score" id="tetris-top"><span id="tetris-timer">1:30</span> · Линии: 0</p>
+    <canvas id="tetris-canvas" class="game" width="200" height="360" style="max-width:220px"></canvas>
+    <div class="tetris-controls">
+      <button type="button" data-act="left">◀</button>
+      <button type="button" data-act="rotate">↻</button>
+      <button type="button" data-act="right">▶</button>
+      <button type="button" data-act="down" class="wide">Вниз</button>
+    </div>
+    <div class="overlay hidden" id="tetris-local"></div>
+  </section>
+
+  <div class="overlay full" id="global-start">
+    <div class="card">
+      <canvas class="preview" id="start-ball" width="88" height="88"></canvas>
+      <p id="start-msg"></p>
+      <button type="button" class="primary" id="btn-start">✨ Начать практику</button>
+    </div>
+  </div>
+  <div class="overlay full hidden" id="choice-layer">
+    <div class="card">
+      <p id="choice-msg"></p>
+      <button type="button" class="primary" id="btn-done">✨ Завершить и вернуться в бот</button>
+      <button type="button" class="ghost" id="btn-more">▶️ Продолжить игру</button>
+    </div>
+  </div>
+  <div class="overlay full hidden" id="final-layer">
+    <div class="card">
+      <p id="final-msg"></p>
+      <p class="rec" id="final-rec"></p>
+      <button type="button" class="primary" id="btn-close">✨ Закрыть</button>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const params = new URLSearchParams(location.search);
+    const gameMode = typeof parseGameMode === "function" ? parseGameMode(params) : { colorKey: "green", colorKeys: ["green","blue","violet","red","yellow","orange","diamond"], speedMul: 1, waveName: "", pastel: false };
+    const colorKey = gameMode.colorKey;
+    const pulse = Math.max(1, parseInt(params.get("pulse") || "4", 10) || 4);
+    const startTab = (params.get("tab") || "drops").toLowerCase();
+    const waveName = gameMode.waveName || params.get("wave") || "Зелёный";
+    const SPEED = gameMode.speedMul || 1;
+
+    const PALETTE = Object.assign({
+      green: "#00A86B", blue: "#0F52BA", violet: "#6F2DA8", purple: "#6F2DA8",
+      red: "#E0115F", yellow: "#FFD700", orange: "#FF7F00", diamond: "#B9F2FF",
+    }, window.WAVE_PALETTE || {});
+    const EMOJI = { green: "🟢", blue: "🔵", violet: "🟣", red: "🔴", yellow: "🟡", orange: "🟠", diamond: "💎", soft1: "🟢", soft2: "🔵", soft3: "⚪" };
+    const FACE = {
+      green: "Изумрудная", blue: "Небесная", violet: "Лавандовая", red: "Коралловая",
+      yellow: "Лимонная", orange: "Цитрусовая", diamond: "Алмазная",
+      soft1: "Нежно-изумрудная", soft2: "Нежно-сапфировая", soft3: "Кристально-белая",
+    };
+    const ALL_KEYS = gameMode.colorKeys;
+    const wave = PALETTE[colorKey] || PALETTE.green;
+    const em = EMOJI[colorKey] || "🟢";
+    document.documentElement.style.setProperty("--wave", wave);
+    document.documentElement.style.setProperty("--wave-soft", wave + "44");
+
+    function haptic() {
+      try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); } catch (e) {}
+    }
+    function playChime() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = 880;
+        g.gain.value = 0.1;
+        o.connect(g); g.connect(ctx.destination);
+        o.start(); o.stop(ctx.currentTime + 0.25);
+      } catch (e) {}
+    }
+    function recordOf(game) {
+      const k = "mx_rec_" + game;
+      const url = parseInt(params.get("rec_" + game) || "0", 10) || 0;
+      const ls = parseInt(localStorage.getItem(k) || "0", 10) || 0;
+      return Math.max(url, ls);
+    }
+    function saveRec(game, v) {
+      const best = Math.max(recordOf(game), v);
+      localStorage.setItem("mx_rec_" + game, String(best));
+      return best;
+    }
+
+    let activeTab = "drops";
+    let choiceFinish = null, choiceContinue = null;
+
+    function showStart(tab) {
+      activeTab = tab;
+      const softHint = gameMode.pastel ? "<br><i>Мягкий контур покоя — только три пастельных оттенка, спокойный темп.</i>" : "";
+      const msgs = {
+        drops: em + " Сегодня твоя волна — <b>" + waveName + "</b>. Лови в чашу только капли этого цвета!" + softHint,
+        bubbles: em + " Сегодня твоя волна — <b>" + waveName + "</b>. Лопай пальцем только шарики этого цвета!" + softHint,
+        tetris: "🧩 Цветовой Дзен-Тетрис<br>" + em + " Волна — <b>" + (FACE[colorKey] || waveName) + "</b>.<br>"
+          + "Бело-кристальные фигурки и волна дня, что растворяет задетые ряды.<br>✨ Начать перезагрузку (90 сек)" + softHint,
+      };
+      document.getElementById("start-msg").innerHTML = msgs[tab] || msgs.drops;
+      const prev = document.getElementById("start-ball");
+      if (prev && prev.getContext && typeof drawWaveShape === "function") {
+        const pctx = prev.getContext("2d");
+        pctx.clearRect(0, 0, 88, 88);
+        drawWaveShape(pctx, 44, 44, 30, colorKey, { glow: true });
+      }
+      document.getElementById("global-start").classList.remove("hidden");
+    }
+
+    function openChoice(msg, onFinish, onCont) {
+      document.getElementById("choice-msg").textContent = msg;
+      choiceFinish = onFinish;
+      choiceContinue = onCont;
+      document.getElementById("choice-layer").classList.remove("hidden");
+    }
+    function closeFinal(game, score, msg, recPrefix) {
+      const unit = game === "drops" ? " капель" : game === "bubbles" ? " шариков" : " линий";
+      const best = saveRec(game, score);
+      document.getElementById("final-msg").textContent = msg;
+      document.getElementById("final-rec").textContent = recPrefix + ": " + best + unit;
+      document.getElementById("final-layer").classList.remove("hidden");
+      if (tg && tg.sendData) {
+        tg.sendData(JSON.stringify({ game, done: true, final: true, score, detail: msg }));
+      }
+    }
+
+    document.getElementById("btn-done").onclick = () => {
+      document.getElementById("choice-layer").classList.add("hidden");
+      if (choiceFinish) choiceFinish();
+    };
+    document.getElementById("btn-more").onclick = () => {
+      document.getElementById("choice-layer").classList.add("hidden");
+      if (choiceContinue) choiceContinue();
+    };
+    document.getElementById("btn-close").onclick = () => tg && tg.close && tg.close();
+    document.getElementById("btn-start").onclick = () => {
+      document.getElementById("global-start").classList.add("hidden");
+      if (activeTab === "drops") startDrops();
+      if (activeTab === "bubbles") startBubbles();
+      if (activeTab === "tetris") startTetris();
+    };
+
+    document.querySelectorAll(".tabs button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tabs button").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+        showStart(btn.dataset.tab);
+      });
+    });
+    const initTab = document.querySelector('.tabs button[data-tab="' + (["drops","bubbles","tetris"].includes(startTab) ? startTab : "drops") + '"]');
+    if (initTab) initTab.click(); else showStart("drops");
+
+    document.getElementById("drops-banner").textContent = em + " Лови в чашу только капли волны «" + (FACE[colorKey] || waveName) + "»";
+
+    // ——— DROPS ———
+    const dCanvas = document.getElementById("drops-canvas");
+    const dCtx = dCanvas.getContext("2d");
+    const dropsScoreEl = document.getElementById("drops-score");
+    let catcherX = dCanvas.width / 2, waveScore = 0, hearts = 3, dropsTime = 45;
+    let dropsActive = false, dropsFree = false, drops = [];
+
+    function heartsLine() {
+      return "❤️".repeat(hearts) + (hearts < 3 ? "🖤".repeat(3 - hearts) : "");
+    }
+
+    function spawnDrop() {
+      const key = ALL_KEYS[Math.floor(Math.random() * ALL_KEYS.length)];
+      drops.push({
+        x: 16 + Math.random() * (dCanvas.width - 32), y: -12, r: 9 + Math.random() * 4,
+        vy: (1.1 + Math.random() * 1.4) * SPEED, key, good: key === colorKey,
+      });
+    }
+
+    function dropsLoop() {
+      if (!dropsActive) return;
+      if (Math.random() < 0.04) spawnDrop();
+      dCtx.clearRect(0, 0, dCanvas.width, dCanvas.height);
+      dCtx.fillStyle = wave + "18";
+      dCtx.fillRect(0, 0, dCanvas.width, dCanvas.height);
+      dCtx.fillStyle = wave;
+      dCtx.fillRect(catcherX - 38, dCanvas.height - 18, 76, 11);
+
+      for (let i = drops.length - 1; i >= 0; i--) {
+        const d = drops[i];
+        d.y += d.vy;
+        if (typeof drawWaveShape === "function") {
+          drawWaveShape(dCtx, d.x, d.y, d.r * 0.55, d.key, { glow: d.good });
+        } else {
+          dCtx.beginPath();
+          dCtx.fillStyle = PALETTE[d.key] || "#aaa";
+          dCtx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+          dCtx.fill();
+        }
+        if (d.y > dCanvas.height - 22) {
+          if (d.good && dropsFree) {
+            hearts = Math.max(0, hearts - 1);
+            dropsScoreEl.textContent = "Поймано: " + waveScore + " · " + heartsLine();
+            if (hearts <= 0 || waveScore >= 50) endDropsFinal();
+          }
+          drops.splice(i, 1);
+          continue;
+        }
+        if (d.y > dCanvas.height - 26 && Math.abs(d.x - catcherX) < 40) {
+          if (d.good) { waveScore++; haptic(); }
+          drops.splice(i, 1);
+          dropsScoreEl.textContent = "Поймано: " + waveScore + " · " + (dropsFree ? heartsLine() : dropsTime + " сек");
+          if (dropsFree && waveScore >= 50) endDropsFinal();
+          continue;
+        }
+        if (d.y > dCanvas.height + 10) drops.splice(i, 1);
+      }
+      if (!dropsFree) {
+        dCtx.fillStyle = "#333";
+        dCtx.font = "bold 16px sans-serif";
+        dCtx.textAlign = "center";
+        dCtx.fillText(String(Math.ceil(dropsTime)), dCanvas.width / 2, 22);
+      }
+      requestAnimationFrame(dropsLoop);
+    }
+
+    let dropsTimer = null;
+    function startDrops() {
+      waveScore = 0; hearts = 3; dropsTime = 45; drops = []; dropsFree = false; dropsActive = true;
+      dCanvas.onpointermove = (e) => {
+        const r = dCanvas.getBoundingClientRect();
+        catcherX = (e.clientX - r.left) * (dCanvas.width / r.width);
+      };
+      dropsTimer = setInterval(() => {
+        if (dropsFree) return;
+        dropsTime -= 1;
+        dropsScoreEl.textContent = "Поймано: " + waveScore + " · " + dropsTime + " сек";
+        if (dropsTime <= 0) dropsMilestone();
+      }, 1000);
+      requestAnimationFrame(dropsLoop);
+    }
+
+    function dropsMilestone() {
+      clearInterval(dropsTimer);
+      dropsActive = false;
+      openChoice(
+        "✨ Цвет дня успешно пойман! Ты умничка! Можешь завершить или продолжить игру (счёт сохранится).",
+        () => closeFinal("drops", waveScore, "🌿 ИИва: отличная охота! Глаза отдохнули.", "Твой лучший результат"),
+        () => { dropsFree = true; dropsActive = true; dropsScoreEl.textContent = "Поймано: " + waveScore + " · " + heartsLine(); requestAnimationFrame(dropsLoop); },
+      );
+    }
+    function endDropsFinal() {
+      dropsActive = false;
+      closeFinal("drops", waveScore, "🌿 ИИва: цель достигнута — цвет дня живёт в тебе.", "Твой лучший результат");
+    }
+
+    document.getElementById("bubbles-banner").textContent = "Лопай только " + em + " " + (FACE[colorKey] || waveName);
+
+    // ——— BUBBLES ———
+    const bCanvas = document.getElementById("bubbles-canvas");
+    const bCtx = bCanvas.getContext("2d");
+    const bScore = document.getElementById("bubbles-score");
+    let bubbles = [], bCount = 0, bMiss = 0, bTime = 45, bActive = false, bFree = false;
+
+    function spawnBubble() {
+      bubbles.push({
+        x: 20 + Math.random() * (bCanvas.width - 40),
+        y: bCanvas.height + 20,
+        vy: (0.5 + Math.random() * 0.8) * SPEED,
+        r: 18 + Math.random() * 10,
+        key: ALL_KEYS[Math.floor(Math.random() * ALL_KEYS.length)],
+        bump: 0,
+      });
+    }
+
+    function bubblesLoop() {
+      if (!bActive) return;
+      if (bubbles.length < 12 && Math.random() < 0.05) spawnBubble();
+      bCtx.clearRect(0, 0, bCanvas.width, bCanvas.height);
+      bCtx.fillStyle = wave + "12";
+      bCtx.fillRect(0, 0, bCanvas.width, bCanvas.height);
+
+      bubbles.forEach((b) => {
+        b.y -= b.vy;
+        if (b.bump > 0) { b.bump -= 0.08; b.x += b.bump * 4; }
+        drawWaveShape(bCtx, b.x, b.y, b.r * 0.55, b.key, { glow: b.key === colorKey });
+        if (b.y < -30) {
+          if (b.key === colorKey && bFree) {
+            bMiss++;
+            if (bMiss >= 3 || bCount >= 50) endBubblesFinal();
+          }
+        }
+      });
+      bubbles = bubbles.filter((b) => b.y > -40);
+      if (!bFree) {
+        bCtx.fillStyle = "#333";
+        bCtx.font = "bold 16px sans-serif";
+        bCtx.textAlign = "center";
+        bCtx.fillText(String(Math.ceil(bTime)), bCanvas.width / 2, 22);
+      }
+      requestAnimationFrame(bubblesLoop);
+    }
+
+    function hitBubble(x, y) {
+      for (let i = bubbles.length - 1; i >= 0; i--) {
+        const b = bubbles[i];
+        const dx = x - b.x, dy = y - b.y;
+        if (dx * dx + dy * dy > b.r * b.r) continue;
+        if (b.key === colorKey) {
+          bubbles.splice(i, 1);
+          bCount++;
+          haptic(); playChime();
+          bScore.textContent = "Шарики волны: " + bCount + (bFree ? " · промахи: " + bMiss + "/3" : "");
+          if (bFree && bCount >= 50) endBubblesFinal();
+        } else {
+          b.bump = 1;
+        }
+        return;
+      }
+    }
+
+    let bTimer = null;
+    function startBubbles() {
+      bubbles = []; bCount = 0; bMiss = 0; bTime = 45; bActive = true; bFree = false;
+      bCanvas.onpointerdown = (e) => {
+        const r = bCanvas.getBoundingClientRect();
+        hitBubble((e.clientX - r.left) * (bCanvas.width / r.width), (e.clientY - r.top) * (bCanvas.height / r.height));
+      };
+      bTimer = setInterval(() => {
+        if (bFree) return;
+        bTime -= 1;
+        if (bTime <= 0 || bCount >= 15) bubblesMilestone();
+      }, 1000);
+      requestAnimationFrame(bubblesLoop);
+    }
+
+    function bubblesMilestone() {
+      clearInterval(bTimer);
+      bActive = false;
+      openChoice(
+        "✨ Ты умничка! Напряжение сброшено, тело в ритме дня. Завершить или продолжить?",
+        () => closeFinal("bubbles", bCount, "🌿 ИИва: первая волна завершена — лёгкость в теле.", "Твой лучший результат"),
+        () => { bFree = true; bActive = true; requestAnimationFrame(bubblesLoop); },
+      );
+    }
+    function endBubblesFinal() {
+      bActive = false;
+      closeFinal("bubbles", bCount, "🌿 ИИва: небо чистое, напряжение растаяло.", "Твой лучший результат");
+    }
+
+    // ——— TETRIS ———
+    const COLS = 10, ROWS = 18, BS = 18;
+    const tCanvas = document.getElementById("tetris-canvas");
+    const tCtx = tCanvas.getContext("2d");
+    const SHAPES = [[[1,1,1,1]],[[1,1],[1,1]],[[0,1,0],[1,1,1]],[[1,0,0],[1,1,1]],[[0,0,1],[1,1,1]],[[0,1,1],[1,1,0]],[[1,1,0],[0,1,1]]];
+    let board, piece, lines = 0, tetTimer = 90, tetActive = false, tetFree = false, fallIv, tickIv, pieceNum = 0;
+
+    function newPiece() {
+      pieceNum++;
+      const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)].map((r) => r.slice());
+      return { shape, x: 3, y: 0, wave: pieceNum % 5 === 0 };
+    }
+    function collide(p, ox, oy) {
+      for (let y = 0; y < p.shape.length; y++) {
+        for (let x = 0; x < p.shape[y].length; x++) {
+          if (!p.shape[y][x]) continue;
+          const nx = p.x + x + ox, ny = p.y + y + oy;
+          if (nx < 0 || nx >= COLS || ny >= ROWS) return true;
+          if (ny >= 0 && board[ny][nx]) return true;
+        }
+      }
+      return false;
+    }
+
+    function mergeWaveClear() {
+      const rows = new Set();
+      const isWave = piece.wave;
+      for (let y = 0; y < piece.shape.length; y++) {
+        for (let x = 0; x < piece.shape[y].length; x++) {
+          if (!piece.shape[y][x]) continue;
+          const ny = piece.y + y;
+          if (ny >= 0) board[ny][piece.x + x] = { wave: isWave };
+          rows.add(ny);
+        }
+      }
+      if (isWave) {
+        [...rows].sort((a, b) => b - a).forEach((row) => {
+          if (row < 0) return;
+          board.splice(row, 1);
+          board.unshift(Array(COLS).fill(null));
+          lines++;
+          playChime();
+          haptic();
+        });
+      } else {
+        for (let y = ROWS - 1; y >= 0; y--) {
+          if (board[y].every((c) => c)) {
+            board.splice(y, 1);
+            board.unshift(Array(COLS).fill(null));
+            lines++;
+            y++;
+            playChime();
+          }
+        }
+      }
+      const timerTxt = tetFree ? "∞" : (document.getElementById("tetris-timer").textContent || "");
+      document.getElementById("tetris-top").innerHTML = timerTxt + " · Линии: " + lines;
+      if (tetFree && lines >= 20) endTetrisFinal();
+    }
+
+    function drawTetris() {
+      tCtx.clearRect(0, 0, tCanvas.width, tCanvas.height);
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          const c = board[y][x];
+          if (!c) continue;
+          if (c.wave) {
+            tCtx.fillStyle = wave;
+            tCtx.fillRect(x * BS + 1, y * BS + 1, BS - 2, BS - 2);
+            tCtx.strokeStyle = "#ffd700";
+            tCtx.strokeRect(x * BS + 1, y * BS + 1, BS - 2, BS - 2);
+          } else {
+            tCtx.fillStyle = "#f4f6ff";
+            tCtx.fillRect(x * BS + 1, y * BS + 1, BS - 2, BS - 2);
+            tCtx.strokeStyle = "#d4af37aa";
+            tCtx.strokeRect(x * BS + 1, y * BS + 1, BS - 2, BS - 2);
+          }
+        }
+      }
+      if (!piece) return;
+      for (let y = 0; y < piece.shape.length; y++) {
+        for (let x = 0; x < piece.shape[y].length; x++) {
+          if (!piece.shape[y][x]) continue;
+          const px = (piece.x + x) * BS, py = (piece.y + y) * BS;
+          if (piece.wave) {
+            tCtx.fillStyle = wave;
+            tCtx.shadowColor = wave;
+            tCtx.shadowBlur = 8;
+          } else {
+            tCtx.fillStyle = "#f8f8ff";
+            tCtx.shadowBlur = 0;
+          }
+          tCtx.fillRect(px + 1, py + 1, BS - 2, BS - 2);
+          tCtx.shadowBlur = 0;
+          tCtx.strokeStyle = piece.wave ? "#ffd700" : "#d4af37";
+          tCtx.strokeRect(px + 1, py + 1, BS - 2, BS - 2);
+        }
+      }
+    }
+
+    function tetTick() {
+      if (!tetActive || !piece) return;
+      if (collide(piece, 0, 1)) {
+        mergeWaveClear();
+        piece = newPiece();
+        if (collide(piece, 0, 0)) endTetrisFinal();
+      } else piece.y++;
+      drawTetris();
+    }
+
+    function startTetris() {
+      board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+      lines = 0; pieceNum = 0; tetTimer = 90; tetActive = true; tetFree = false;
+      piece = newPiece();
+      document.getElementById("tetris-banner").textContent = em + " " + (FACE[colorKey] || waveName) + " · волна очищает ряды";
+      tickIv = setInterval(tetTick, Math.round(620 / SPEED));
+      const tInt = setInterval(() => {
+        if (tetFree) return;
+        tetTimer--;
+        const m = Math.floor(tetTimer / 60), s = tetTimer % 60;
+        document.getElementById("tetris-timer").textContent = m + ":" + String(s).padStart(2, "0");
+        document.getElementById("tetris-top").innerHTML =
+          document.getElementById("tetris-timer").textContent + " · Линии: " + lines;
+        if (tetTimer <= 0) tetMilestone();
+      }, 1000);
+      fallIv = tInt;
+      drawTetris();
+    }
+
+    function tetMilestone() {
+      clearInterval(fallIv);
+      tetActive = false;
+      openChoice(
+        "✨ Перезагрузка ума завершена! Можешь завершить или продолжить до логического конца.",
+        () => closeFinal("tetris", lines, "🌿 ИИва: ум ясен, возвращаемся в лёгкость.", "Личный рекорд перезагрузки"),
+        () => { tetFree = true; tetActive = true; tickIv = setInterval(tetTick, Math.round(620 / SPEED)); },
+      );
+    }
+    function endTetrisFinal() {
+      tetActive = false;
+      clearInterval(tickIv);
+      closeFinal("tetris", lines, "✨ Сияние поля — отличная перезагрузка ума!", "Личный рекорд перезагрузки");
+    }
+
+    document.querySelectorAll(".tetris-controls button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!tetActive || !piece) return;
+        const a = btn.dataset.act;
+        if (a === "left" && !collide(piece, -1, 0)) piece.x--;
+        if (a === "right" && !collide(piece, 1, 0)) piece.x++;
+        if (a === "rotate") {
+          const m = piece.shape;
+          piece.shape = m[0].map((_, i) => m.map((r) => r[i]).reverse());
+          if (collide(piece, 0, 0)) piece.shape = m;
+        }
+        if (a === "down") { while (!collide(piece, 0, 1)) piece.y++; haptic(); }
+        drawTetris();
+      });
+    });
+
+  </script>
+</body>
+</html>

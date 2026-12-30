@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Кристаллы волны</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="wave_shapes.js"></script>
+  <style>
+    :root {
+      --wave: #00A86B;
+      --bg: var(--tg-theme-bg-color, #f4f6f8);
+      --text: var(--tg-theme-text-color, #1a1a1a);
+      --btn: var(--tg-theme-button-color, #00A86B);
+      --btn-text: var(--tg-theme-button-text-color, #fff);
+    }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); padding: 10px; text-align: center; }
+    h1 { font-size: 1rem; margin: 0 0 6px; }
+    .hint { font-size: 0.76rem; opacity: 0.75; margin-bottom: 8px; line-height: 1.35; }
+    canvas { display: block; margin: 0 auto; border-radius: 12px; touch-action: manipulation; max-width: 100%; }
+    .score { font-size: 0.85rem; margin: 8px 0; }
+    .overlay { position: fixed; inset: 0; background: #0009; display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
+    .overlay.hidden { display: none; }
+    .card { background: var(--bg); border-radius: 16px; padding: 18px; max-width: 320px; line-height: 1.4; font-size: 0.88rem; }
+    .preview { width: 80px; height: 80px; margin: 0 auto 12px; }
+    .card button { width: 100%; border: none; border-radius: 12px; padding: 11px; margin-top: 8px; font-weight: 600; cursor: pointer; }
+    .primary { background: var(--btn); color: var(--btn-text); }
+    .ghost { background: transparent; border: 1px solid var(--wave); color: var(--text); }
+    .rec { font-size: 0.78rem; opacity: 0.7; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="overlay" id="start-layer">
+    <div class="card">
+      <canvas class="preview" id="preview-canvas" width="80" height="80"></canvas>
+      <p id="start-text"></p>
+      <button type="button" class="primary" id="btn-start">✨ Начать практику</button>
+    </div>
+  </div>
+  <div class="overlay hidden" id="choice-layer">
+    <div class="card">
+      <p id="choice-text"></p>
+      <button type="button" class="primary" id="btn-finish">✨ Завершить и вернуться в бот</button>
+      <button type="button" class="ghost" id="btn-more">▶️ Продолжить игру</button>
+    </div>
+  </div>
+  <div class="overlay hidden" id="final-layer">
+    <div class="card">
+      <p id="final-msg"></p>
+      <p class="rec" id="final-rec"></p>
+      <button type="button" class="primary" id="btn-close">✨ Закрыть</button>
+    </div>
+  </div>
+
+  <h1>🔮 5 в ряд · Кристаллы волны</h1>
+  <p class="hint">Соедини <b>5 кристаллов</b> одного цвета в ряд. Волна дня светится золотом и даёт двойную силу.</p>
+  <p class="score" id="score-line">Линии: 0 · ход: выбери кристалл, затем пустую клетку</p>
+  <canvas id="board" width="336" height="336"></canvas>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) { tg.ready(); tg.expand(); }
+    const params = new URLSearchParams(location.search);
+    const gameMode = typeof parseGameMode === "function" ? parseGameMode(params) : { colorKey: "green", colorKeys: ["green","blue","violet","red","yellow","orange","diamond"], pastel: false, waveName: "" };
+    const waveKey = gameMode.colorKey;
+    const waveName = gameMode.waveName || params.get("wave") || "Зелёный";
+    const SIZE = 8;
+    const ALL = gameMode.colorKeys;
+    document.documentElement.style.setProperty("--wave", (window.WAVE_PALETTE && WAVE_PALETTE[waveKey]) || "#00A86B");
+
+    const canvas = document.getElementById("board");
+    const ctx = canvas.getContext("2d");
+    const cell = canvas.width / SIZE;
+    let board = [];
+    let sel = null;
+    let linesTotal = 0;
+    let milestone = false;
+    let freeMode = false;
+    let started = false;
+
+    function recordBest() {
+      const k = "mx_rec_lines";
+      const u = parseInt(params.get("rec_lines") || "0", 10) || 0;
+      const ls = parseInt(localStorage.getItem(k) || "0", 10) || 0;
+      return Math.max(u, ls);
+    }
+    function saveRec(v) {
+      const b = Math.max(recordBest(), v);
+      localStorage.setItem("mx_rec_lines", String(b));
+      return b;
+    }
+    function haptic() {
+      try { tg && tg.HapticFeedback.impactOccurred("light"); } catch (e) {}
+    }
+    function emptyBoard() {
+      board = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
+    }
+    function randColor() {
+      return ALL[Math.floor(Math.random() * ALL.length)];
+    }
+    function emptyCells() {
+      const out = [];
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          if (!board[r][c]) out.push([r, c]);
+        }
+      }
+      return out;
+    }
+    function spawn(n) {
+      const free = emptyCells();
+      for (let i = 0; i < n && free.length; i++) {
+        const idx = Math.floor(Math.random() * free.length);
+        const [r, c] = free.splice(idx, 1)[0];
+        board[r][c] = randColor();
+      }
+    }
+    function canMove(r1, c1, r2, c2) {
+      if (board[r2][c2]) return false;
+      const dr = r2 - r1, dc = c2 - c1;
+      if (dr === 0 && dc === 0) return false;
+      if (!(dr === 0 || dc === 0 || Math.abs(dr) === Math.abs(dc))) return false;
+      const steps = Math.max(Math.abs(dr), Math.abs(dc));
+      const sr = dr === 0 ? 0 : dr / Math.abs(dr);
+      const sc = dc === 0 ? 0 : dc / Math.abs(dc);
+      for (let i = 1; i < steps; i++) {
+        if (board[r1 + sr * i][c1 + sc * i]) return false;
+      }
+      return true;
+    }
+    function collectLines() {
+      const remove = new Set();
+      const dirs = [[1,0],[0,1],[1,1],[1,-1]];
+      let waveBonus = false;
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          const col = board[r][c];
+          if (!col) continue;
+          for (const [dr, dc] of dirs) {
+            let len = 1;
+            while (
+              r + dr * len < SIZE && c + dc * len >= 0 && c + dc * len < SIZE &&
+              board[r + dr * len][c + dc * len] === col
+            ) len++;
+            if (len >= 5) {
+              for (let i = 0; i < len; i++) {
+                remove.add((r + dr * i) + "," + (c + dc * i));
+              }
+              if (col === waveKey) waveBonus = true;
+            }
+          }
+        }
+      }
+      if (!remove.size) return 0;
+      remove.forEach((key) => {
+        const [r, c] = key.split(",").map(Number);
+        board[r][c] = null;
+      });
+      if (waveBonus) {
+        const occ = [];
+        for (let rr = 0; rr < SIZE; rr++) {
+          for (let cc = 0; cc < SIZE; cc++) {
+            if (board[rr][cc]) occ.push([rr, cc]);
+          }
+        }
+        for (let k = 0; k < 4 && occ.length; k++) {
+          const idx = Math.floor(Math.random() * occ.length);
+          const [rr, cc] = occ.splice(idx, 1)[0];
+          board[rr][cc] = null;
+        }
+      }
+      return waveBonus ? 2 : 1;
+    }
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#e8ecef";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          const x = c * cell + cell / 2, y = r * cell + cell / 2;
+          ctx.strokeStyle = "#cfd8dc";
+          ctx.strokeRect(c * cell + 0.5, r * cell + 0.5, cell - 1, cell - 1);
+          const col = board[r][c];
+          if (!col) continue;
+          const glow = col === waveKey;
+          drawWaveShape(ctx, x, y, cell * 0.32, col, { glow });
+          if (sel && sel[0] === r && sel[1] === c) {
+            ctx.strokeStyle = "#333";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(c * cell + 2, r * cell + 2, cell - 4, cell - 4);
+          }
+        }
+      }
+    }
+    function updateScore(extra) {
+      document.getElementById("score-line").textContent =
+        "Линии: " + linesTotal + (freeMode ? " · свободный режим" : "");
+    }
+    function afterMove() {
+      const gained = collectLines();
+      if (gained) {
+        linesTotal += gained;
+        haptic();
+      }
+      spawn(3);
+      draw();
+      updateScore();
+      if (!milestone && linesTotal >= 3) {
+        milestone = true;
+        document.getElementById("choice-text").textContent =
+          "✨ Ты умничка! Перезагрузка завершена, ум в гармонии. Завершить или продолжить до заполнения поля?";
+        document.getElementById("choice-layer").classList.remove("hidden");
+        return;
+      }
+      if (freeMode && emptyCells().length < 3) endFinal();
+    }
+    function endFinal() {
+      const best = saveRec(linesTotal);
+      document.getElementById("final-msg").textContent =
+        "🌿 ИИва: тяга и тревога отступили — ты спокойно держишь поле.";
+      document.getElementById("final-rec").textContent =
+        "Личный рекорд кристаллов: " + best + " линий";
+      document.getElementById("final-layer").classList.remove("hidden");
+      if (tg && tg.sendData) {
+        tg.sendData(JSON.stringify({ game: "lines", done: true, final: true, score: linesTotal }));
+      }
+    }
+
+    canvas.addEventListener("click", (e) => {
+      if (!started) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+      const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+      const c = Math.floor(x / cell), r = Math.floor(y / cell);
+      if (r < 0 || c < 0 || r >= SIZE || c >= SIZE) return;
+      if (board[r][c]) {
+        sel = [r, c];
+        draw();
+        return;
+      }
+      if (!sel) return;
+      const [r1, c1] = sel;
+      if (!canMove(r1, c1, r, c)) return;
+      board[r][c] = board[r1][c1];
+      board[r1][c1] = null;
+      sel = null;
+      afterMove();
+    });
+
+    document.getElementById("btn-start").onclick = () => {
+      document.getElementById("start-layer").classList.add("hidden");
+      started = true;
+      emptyBoard();
+      spawn(5);
+      draw();
+    };
+    document.getElementById("btn-finish").onclick = () => {
+      document.getElementById("choice-layer").classList.add("hidden");
+      endFinal();
+    };
+    document.getElementById("btn-more").onclick = () => {
+      document.getElementById("choice-layer").classList.add("hidden");
+      freeMode = true;
+    };
+    document.getElementById("btn-close").onclick = () => tg && tg.close && tg.close();
+
+    const pctx = document.getElementById("preview-canvas").getContext("2d");
+    drawWaveShape(pctx, 40, 40, 28, waveKey, { glow: true });
+    const softLine = gameMode.pastel
+      ? "<br><i>Мягкий контур: только три пастельных кристалла, без ярких стимулов.</i>"
+      : "";
+    document.getElementById("start-text").innerHTML =
+      "Сегодня волна — <b>" + waveName + "</b>.<br>Собери 5 в ряд — кристаллы волны дня дают двойную силу и очищают поле вокруг.<br>Спокойно, без спешки: 3 линии — первый рубеж." + softLine;
+  </script>
+</body>
+</html>
