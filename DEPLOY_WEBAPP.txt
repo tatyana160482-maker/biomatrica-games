@@ -1,0 +1,30 @@
+Мини-игры для Telegram — выкладка на сервер (HTTPS)
+==================================================
+
+Telegram открывает игры только по HTTPS с нормальным доменом (не http://109.120.139.15).
+
+С этого компьютера (PowerShell), если есть SSH-ключ к серверу:
+
+  scp -r "O:\Биоматрица Стройности\ДЛЯ ИИ для ДОРАБОТКИ\BOT.PU 09.12.26\webapp\*" root@109.120.139.15:/root/webapp/
+
+На сервере (под root), подставь свой поддомен, уже привязанный к 109.120.139.15:
+
+  cd /root/webapp
+  bash deploy_on_server.sh ИМЯ.ТВОЕГО-ДОМЕНА
+
+Скрипт:
+  • копирует HTML/JS в /var/www/biomatrica-webapp
+  • пишет одну строку в /root/reload_minute_webapp.url
+  • настраивает nginx и по возможности certbot (Let's Encrypt)
+  • перезапускает biomatrica
+
+Проверка: открой в браузере строку из /root/reload_minute_webapp.url с ?color=green&pulse=4
+
+Если домена пока нет — бесплатный вариант GitHub Pages:
+  1. Создай репозиторий, папка docs/ или ветка gh-pages.
+  2. Залей туда содержимое этой папки webapp (все 4 файла).
+  3. Включи Pages в настройках репозитория.
+  4. На сервере: echo https://ЛОГИН.github.io/РЕПО/reload_minute.html > /root/reload_minute_webapp.url
+  5. systemctl restart biomatrica
+
+Агент не смог зайти на сервер без вашего SSH-ключа — выполните шаги выше сами или дайте ключ/пароль для одноразовой выкладки.
