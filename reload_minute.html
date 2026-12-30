@@ -244,11 +244,49 @@
       return "❤️".repeat(hearts) + (hearts < 3 ? "🖤".repeat(3 - hearts) : "");
     }
 
+    const BOWL_HALF_W = 34;
+    const BOWL_TOP = dCanvas.height - 40;
+
+    function drawDropsBowl(cx) {
+      const top = BOWL_TOP;
+      const bottom = dCanvas.height - 5;
+      dCtx.save();
+      dCtx.fillStyle = "rgba(0,0,0,0.1)";
+      dCtx.beginPath();
+      dCtx.ellipse(cx, bottom + 3, BOWL_HALF_W + 5, 5, 0, 0, Math.PI * 2);
+      dCtx.fill();
+      const g = dCtx.createLinearGradient(cx, top, cx, bottom);
+      g.addColorStop(0, wave + "f2");
+      g.addColorStop(0.55, wave);
+      g.addColorStop(1, wave + "99");
+      dCtx.fillStyle = g;
+      dCtx.beginPath();
+      dCtx.moveTo(cx - BOWL_HALF_W + 3, top + 10);
+      dCtx.bezierCurveTo(cx - BOWL_HALF_W + 2, bottom - 2, cx - 10, bottom + 3, cx, bottom);
+      dCtx.bezierCurveTo(cx + 10, bottom + 3, cx + BOWL_HALF_W - 2, bottom - 2, cx + BOWL_HALF_W - 3, top + 10);
+      dCtx.closePath();
+      dCtx.fill();
+      dCtx.strokeStyle = "#d4af37";
+      dCtx.lineWidth = 2;
+      dCtx.beginPath();
+      dCtx.ellipse(cx, top + 6, BOWL_HALF_W - 3, 10, 0, 0, Math.PI * 2);
+      dCtx.stroke();
+      dCtx.fillStyle = "rgba(255,255,255,0.35)";
+      dCtx.beginPath();
+      dCtx.ellipse(cx - 8, top + 14, 11, 7, -0.25, 0, Math.PI * 2);
+      dCtx.fill();
+      dCtx.fillStyle = "rgba(255,255,255,0.5)";
+      dCtx.beginPath();
+      dCtx.ellipse(cx, top + 4, BOWL_HALF_W - 8, 4, 0, 0, Math.PI);
+      dCtx.fill();
+      dCtx.restore();
+    }
+
     function spawnDrop() {
       const key = ALL_KEYS[Math.floor(Math.random() * ALL_KEYS.length)];
       drops.push({
-        x: 16 + Math.random() * (dCanvas.width - 32), y: -12, r: 9 + Math.random() * 4,
-        vy: (1.1 + Math.random() * 1.4) * SPEED, key, good: key === colorKey,
+        x: 24 + Math.random() * (dCanvas.width - 48), y: -24, r: 24 + Math.random() * 10,
+        vy: (0.95 + Math.random() * 1.1) * SPEED, key, good: key === colorKey,
       });
     }
 
@@ -258,21 +296,20 @@
       dCtx.clearRect(0, 0, dCanvas.width, dCanvas.height);
       dCtx.fillStyle = wave + "18";
       dCtx.fillRect(0, 0, dCanvas.width, dCanvas.height);
-      dCtx.fillStyle = wave;
-      dCtx.fillRect(catcherX - 38, dCanvas.height - 18, 76, 11);
+      drawDropsBowl(catcherX);
 
       for (let i = drops.length - 1; i >= 0; i--) {
         const d = drops[i];
         d.y += d.vy;
         if (typeof drawWaveShape === "function") {
-          drawWaveShape(dCtx, d.x, d.y, d.r * 0.55, d.key, { glow: d.good });
+          drawWaveShape(dCtx, d.x, d.y, d.r * 1.2, d.key, { glow: d.good });
         } else {
           dCtx.beginPath();
           dCtx.fillStyle = PALETTE[d.key] || "#aaa";
           dCtx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
           dCtx.fill();
         }
-        if (d.y > dCanvas.height - 22) {
+        if (d.y > dCanvas.height - 28) {
           if (d.good && dropsFree) {
             hearts = Math.max(0, hearts - 1);
             dropsScoreEl.textContent = "Поймано: " + waveScore + " · " + heartsLine();
@@ -281,7 +318,7 @@
           drops.splice(i, 1);
           continue;
         }
-        if (d.y > dCanvas.height - 26 && Math.abs(d.x - catcherX) < 40) {
+        if (d.y > BOWL_TOP + 4 && Math.abs(d.x - catcherX) < BOWL_HALF_W + 4) {
           if (d.good) { waveScore++; haptic(); }
           drops.splice(i, 1);
           dropsScoreEl.textContent = "Поймано: " + waveScore + " · " + (dropsFree ? heartsLine() : dropsTime + " сек");
