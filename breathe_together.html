@@ -65,29 +65,29 @@
     }
     .orb.exhale { transition-duration: 6s; }
     .orb-caption {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-      z-index: 6;
+      position: relative;
+      z-index: 8;
       margin: 0;
+      padding: 0 4px;
       font-family: Georgia, "Times New Roman", serif;
-      font-size: clamp(1.25rem, 6.2vw, 1.65rem);
-      font-weight: 700;
-      letter-spacing: 0.06em;
+      font-size: clamp(1.15rem, 5.5vw, 1.55rem);
+      font-weight: 800;
+      letter-spacing: 0.08em;
       text-align: center;
-      color: #ffd700;
-      -webkit-text-stroke: 0.4px #6b5208;
+      color: #ffe566;
+      -webkit-text-stroke: 0.6px #4a3800;
+      paint-order: stroke fill;
       text-shadow:
-        0 0 20px rgba(255, 215, 0, 0.9),
-        0 0 6px rgba(255, 248, 200, 0.95),
-        0 2px 5px rgba(0, 0, 0, 0.55);
-      line-height: 1.1;
-      opacity: 0;
-      transition: opacity 0.25s ease;
+        0 0 3px #1a1200,
+        0 0 22px rgba(255, 215, 0, 0.95),
+        0 2px 6px rgba(0, 0, 0, 0.7);
+      line-height: 1.05;
       pointer-events: none;
+      transform: scale(1);
+      transition: transform 6s cubic-bezier(0.37, 0, 0.2, 1), opacity 0.2s ease;
     }
-    .orb-caption.show { opacity: 1; }
+    body.idle .orb-caption { opacity: 0; }
+    body:not(.idle) .orb-caption { opacity: 1; }
     .overlay {
       position: fixed;
       inset: 0;
@@ -163,8 +163,9 @@
   <p class="cycle" id="cycle"></p>
   <div class="stage">
     <div class="halo" id="halo"></div>
-    <div class="orb" id="orb"></div>
-    <p class="orb-caption" id="word" aria-live="polite"></p>
+    <div class="orb" id="orb">
+      <span class="orb-caption" id="word" aria-live="polite">Вдох</span>
+    </div>
   </div>
 
   <script>
@@ -259,23 +260,37 @@
       droneNodes.filter.frequency.linearRampToValueAtTime(600 + brightness * 1200, t + 0.6);
     }
 
+    function setOrbScale(orbScale) {
+      orb.style.transform = "scale(" + orbScale + ")";
+      const wordScale = (1 / orbScale).toFixed(3);
+      wordEl.style.transform = "scale(" + wordScale + ")";
+    }
+    function breathLabel(text) {
+      wordEl.textContent = text;
+      wordEl.style.opacity = "1";
+    }
     function inhale() {
       document.body.classList.remove("idle");
       orb.classList.remove("exhale");
-      orb.style.transform = "scale(1.08)";
+      setOrbScale(1.08);
       halo.style.transform = "scale(1.05)";
       phaseEl.textContent = "";
-      wordEl.textContent = "Вдох";
-      wordEl.classList.add("show");
+      phaseEl.style.display = "none";
+      breathLabel("Вдох");
       setDrone(1);
     }
     function exhale() {
       orb.classList.add("exhale");
-      orb.style.transform = "scale(0.62)";
+      setOrbScale(0.62);
       halo.style.transform = "scale(0.88)";
-      wordEl.textContent = "Выдох";
-      wordEl.classList.add("show");
-      phaseEl.textContent = powerWord && scene === "powerword" ? powerWord : "";
+      breathLabel("Выдох");
+      if (powerWord && scene === "powerword") {
+        phaseEl.style.display = "block";
+        phaseEl.textContent = powerWord;
+      } else {
+        phaseEl.style.display = "none";
+        phaseEl.textContent = "";
+      }
       setDrone(0.15);
     }
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
