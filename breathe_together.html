@@ -64,7 +64,20 @@
       transition: transform 4s cubic-bezier(0.37, 0, 0.2, 1);
     }
     .orb.exhale { transition-duration: 6s; }
-    .word { font-size: 0.9rem; font-weight: 600; opacity: 0; transition: opacity 1s; }
+    .word {
+      font-size: 1.12rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-align: center;
+      color: #d4af37;
+      text-shadow:
+        0 0 14px rgba(255, 215, 0, 0.55),
+        0 1px 2px rgba(0, 0, 0, 0.45);
+      line-height: 1.15;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      pointer-events: none;
+    }
     .word.show { opacity: 1; }
     .overlay {
       position: fixed;
@@ -193,7 +206,6 @@
     const phaseEl = document.getElementById("phase");
     const cycleEl = document.getElementById("cycle");
     const wordEl = document.getElementById("word");
-    if (powerWord && scene === "powerword") wordEl.textContent = powerWord;
 
     let muted = false, audioCtx = null, master = null, running = false;
     let totalCycles = 0, maxRounds = 1, round = 0, freeMode = false;
@@ -242,16 +254,18 @@
       orb.classList.remove("exhale");
       orb.style.transform = "scale(1.08)";
       halo.style.transform = "scale(1.05)";
-      phaseEl.textContent = "Вдох…";
-      wordEl.classList.remove("show");
+      phaseEl.textContent = "";
+      wordEl.textContent = "Вдох";
+      wordEl.classList.add("show");
       setDrone(1);
     }
     function exhale() {
       orb.classList.add("exhale");
       orb.style.transform = "scale(0.62)";
       halo.style.transform = "scale(0.88)";
-      phaseEl.textContent = "Выдох…";
-      if (powerWord && scene === "powerword") wordEl.classList.add("show");
+      wordEl.textContent = "Выдох";
+      wordEl.classList.add("show");
+      phaseEl.textContent = powerWord && scene === "powerword" ? powerWord : "";
       setDrone(0.15);
     }
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
