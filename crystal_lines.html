@@ -17,7 +17,7 @@
     body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); padding: 10px; text-align: center; }
     h1 { font-size: 1rem; margin: 0 0 6px; }
     .hint { font-size: 0.76rem; opacity: 0.75; margin-bottom: 8px; line-height: 1.35; }
-    canvas { display: block; margin: 0 auto; border-radius: 12px; touch-action: manipulation; max-width: 100%; }
+    canvas { display: block; margin: 0 auto; border-radius: 12px; touch-action: none; max-width: 100%; }
     .score { font-size: 0.85rem; margin: 8px 0; }
     .overlay { position: fixed; inset: 0; background: #0009; display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
     .overlay.hidden { display: none; }
@@ -73,6 +73,7 @@
     const cell = canvas.width / SIZE;
     let board = [];
     let sel = null;
+    let reachable = [];
     let linesTotal = 0;
     let milestone = false;
     let freeMode = false;
@@ -116,6 +117,7 @@
       }
     }
     function canMove(r1, c1, r2, c2) {
+      if (r2 < 0 || c2 < 0 || r2 >= SIZE || c2 >= SIZE) return false;
       if (board[r2][c2]) return false;
       const dr = r2 - r1, dc = c2 - c1;
       if (dr === 0 && dc === 0) return false;
@@ -127,6 +129,43 @@
         if (board[r1 + sr * i][c1 + sc * i]) return false;
       }
       return true;
+    }
+    function reachableFrom(r1, c1) {
+      const out = [];
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          if (!(dr === 0 || dc === 0 || Math.abs(dr) === Math.abs(dc))) continue;
+          for (let step = 1; step < SIZE; step++) {
+            const r2 = r1 + dr * step, c2 = c1 + dc * step;
+            if (r2 < 0 || c2 < 0 || r2 >= SIZE || c2 >= SIZE) break;
+            if (board[r2][c2]) break;
+            out.push([r2, c2]);
+          }
+        }
+      }
+      return out;
+    }
+    function anyMoveExists() {
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          if (board[r][c] && reachableFrom(r, c).length) return true;
+        }
+      }
+      return false;
+    }
+    function unblockBoard() {
+      const occ = [];
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          if (board[r][c]) occ.push([r, c]);
+        }
+      }
+      for (let n = 0; n < 6 && occ.length; n++) {
+        const i = Math.floor(Math.random() * occ.length);
+        const [r, c] = occ.splice(i, 1)[0];
+        board[r][c] = null;
+      }
     }
     function collectLines() {
       const remove = new Set();
@@ -180,6 +219,14 @@
           const x = c * cell + cell / 2, y = r * cell + cell / 2;
           ctx.strokeStyle = "#cfd8dc";
           ctx.strokeRect(c * cell + 0.5, r * cell + 0.5, cell - 1, cell - 1);
+          if (reachable.some((p) => p[0] === r && p[1] === c)) {
+            ctx.fillStyle = "rgba(0, 168, 107, 0.22)";
+            ctx.fillRect(c * cell + 2, r * cell + 2, cell - 4, cell - 4);
+            ctx.strokeStyle = "#00A86B";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(c * cell + 3, r * cell + 3, cell - 6, cell - 6);
+            ctx.lineWidth = 1;
+          }
           const col = board[r][c];
           if (!col) continue;
           const glow = col === waveKey;
@@ -203,6 +250,7 @@
         haptic();
       }
       spawn(3);
+      if (!anyMoveExists()) unblockBoard();
       draw();
       updateScore();
       if (!milestone && linesTotal >= 3) {
@@ -226,25 +274,41 @@
       }
     }
 
-    canvas.addEventListener("click", (e) => {
+    function boardTap(clientX, clientY) {
       if (!started) return;
+      if (!document.getElementById("choice-layer").classList.contains("hidden")) return;
+      if (!document.getElementById("final-layer").classList.contains("hidden")) return;
       const rect = canvas.getBoundingClientRect();
-      const x = (e.clientX - rect.left) * (canvas.width / rect.width);
-      const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+      const x = (clientX - rect.left) * (canvas.width / rect.width);
+      const y = (clientY - rect.top) * (canvas.height / rect.height);
       const c = Math.floor(x / cell), r = Math.floor(y / cell);
       if (r < 0 || c < 0 || r >= SIZE || c >= SIZE) return;
       if (board[r][c]) {
-        sel = [r, c];
+        if (sel && sel[0] === r && sel[1] === c) {
+          sel = null;
+          reachable = [];
+        } else {
+          sel = [r, c];
+          reachable = reachableFrom(r, c);
+        }
         draw();
         return;
       }
       if (!sel) return;
       const [r1, c1] = sel;
-      if (!canMove(r1, c1, r, c)) return;
+      if (!canMove(r1, c1, r, c)) {
+        haptic();
+        return;
+      }
       board[r][c] = board[r1][c1];
       board[r1][c1] = null;
       sel = null;
+      reachable = [];
       afterMove();
+    }
+    canvas.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      boardTap(e.clientX, e.clientY);
     });
 
     document.getElementById("btn-start").onclick = () => {
