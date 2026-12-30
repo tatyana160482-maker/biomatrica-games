@@ -248,6 +248,7 @@
     let dropsLastSpawn = 0;
     let dropsSinceGood = 0;
     let dropsLastGoodSpawnMs = 0;
+    let dropsRushMul = 1;
     const DROPS_MAX_ON_SCREEN = 4;
     const DROPS_SPAWN_GAP_MS = 950;
 
@@ -314,7 +315,7 @@
     function trySpawnDrop() {
       const now = performance.now();
       if (drops.length >= DROPS_MAX_ON_SCREEN) return;
-      if (now - dropsLastSpawn < DROPS_SPAWN_GAP_MS) return;
+      if (now - dropsLastSpawn < DROPS_SPAWN_GAP_MS / dropsRushMul) return;
       if (drops.some((d) => d.y < 130)) return;
       const rNew = (9 + Math.random() * 4) * 1.5;
       let x = 24 + Math.random() * (dCanvas.width - 48);
@@ -329,7 +330,7 @@
         x,
         y: -18,
         r: rNew,
-        vy: (0.75 + Math.random() * 0.55) * SPEED,
+        vy: (0.75 + Math.random() * 0.55) * SPEED * dropsRushMul,
         key,
         good: key === colorKey,
       });
@@ -359,7 +360,7 @@
           if (d.good && dropsFree) {
             hearts = Math.max(0, hearts - 1);
             dropsScoreEl.textContent = "Счёт: " + dropsHud + " · " + heartsLine();
-            if (hearts <= 0 || waveScore >= 50) endDropsFinal();
+            if (hearts <= 0) endDropsFinal();
           }
           drops.splice(i, 1);
           continue;
@@ -374,7 +375,6 @@
           drops.splice(i, 1);
           const tail = dropsFree ? heartsLine() : Math.max(0, dropsTime) + " сек · " + heartsLine();
           dropsScoreEl.textContent = "Счёт: " + dropsHud + " · " + tail;
-          if (dropsFree && waveScore >= 50) endDropsFinal();
           continue;
         }
         if (d.y > dCanvas.height + 10) drops.splice(i, 1);
@@ -397,6 +397,7 @@
       dropsLastSpawn = 0;
       dropsSinceGood = 0;
       dropsLastGoodSpawnMs = 0;
+      dropsRushMul = 1;
       dropsScoreEl.textContent = "Счёт: 0 · " + dropsTime + " сек · " + heartsLine();
       dCanvas.onpointermove = (e) => {
         const r = dCanvas.getBoundingClientRect();
@@ -417,7 +418,14 @@
       openChoice(
         "✨ Цвет дня успешно пойман! Ты умничка! Можешь завершить или продолжить игру (счёт сохранится).",
         () => closeFinal("drops", waveScore, "🌿 ИИва: отличная охота! Глаза отдохнули.", "Твой лучший результат"),
-        () => { dropsFree = true; dropsActive = true; dropsScoreEl.textContent = "Счёт: " + dropsHud + " · " + heartsLine(); requestAnimationFrame(dropsLoop); },
+        () => {
+          dropsFree = true;
+          dropsActive = true;
+          dropsRushMul = 1.32;
+          hearts = 3;
+          dropsScoreEl.textContent = "Счёт: " + dropsHud + " · " + heartsLine();
+          requestAnimationFrame(dropsLoop);
+        },
       );
     }
     function endDropsFinal() {
@@ -431,12 +439,18 @@
     const bCanvas = document.getElementById("bubbles-canvas");
     const bCtx = bCanvas.getContext("2d");
     const bScore = document.getElementById("bubbles-score");
-    let bubbles = [], bCount = 0, bMiss = 0, bTime = 45, bActive = false, bFree = false;
+    let bubbles = [], bCount = 0, bHearts = 3, bTime = 45, bActive = false, bFree = false, bRushMul = 1;
 
     const BUBBLE_ON_SCREEN_MAX = 4;
-    const BUBBLE_SPAWN_GAP_MS = 220;
-    const BUBBLE_LIFE_MS = 1000;
+    const BUBBLE_SPAWN_GAP_MS = 520;
+    const BUBBLE_LIFE_MS = 2100;
     let bLastSpawn = 0;
+
+    function bubbleHeartsLine() {
+      return "❤️".repeat(Math.max(0, bHearts)) + (bHearts < 3 ? "🖤".repeat(3 - bHearts) : "");
+    }
+    function bubbleLifeMs() { return BUBBLE_LIFE_MS / (bFree ? bRushMul : 1); }
+    function bubbleSpawnGapMs() { return BUBBLE_SPAWN_GAP_MS / (bFree ? bRushMul : 1); }
 
     function bubbleOverlaps(x, y, r) {
       return bubbles.some((b) => {
@@ -449,7 +463,7 @@
     function spawnBubble() {
       const now = performance.now();
       if (bubbles.filter((b) => b.pop <= 0 && !b.expired).length >= BUBBLE_ON_SCREEN_MAX) return;
-      if (now - bLastSpawn < BUBBLE_SPAWN_GAP_MS) return;
+      if (now - bLastSpawn < bubbleSpawnGapMs()) return;
       const r = 16 + Math.random() * 8;
       for (let t = 0; t < 20; t++) {
         const x = 44 + Math.random() * (bCanvas.width - 88);
@@ -495,11 +509,11 @@
       bubbles.forEach((b) => {
         if (b.pop > 0) b.pop += 0.18;
         else if (b.wrongFlash > 0) b.wrongFlash -= 0.12;
-        else if (!b.expired && now - b.born >= BUBBLE_LIFE_MS) {
+        else if (!b.expired && now - b.born >= bubbleLifeMs()) {
           if (bFree && b.key === colorKey) {
-            bMiss++;
-            bScore.textContent = "Шарики волны: " + bCount + " · промахи: " + bMiss + "/3";
-            if (bMiss >= 3 || bCount >= 50) endBubblesFinal();
+            bHearts = Math.max(0, bHearts - 1);
+            bScore.textContent = "Шарики волны: " + bCount + " · " + bubbleHeartsLine();
+            if (bHearts <= 0) endBubblesFinal();
           }
           b.expired = true;
           b.pop = 0.06;
@@ -526,12 +540,16 @@
             b.pop = 0.05;
             bCount++;
             haptic(); playChime();
-            bScore.textContent = "Шарики волны: " + bCount + (bFree ? " · промахи: " + bMiss + "/3" : "");
-            if (bFree && bCount >= 50) endBubblesFinal();
+            bScore.textContent = "Шарики волны: " + bCount + (bFree ? " · " + bubbleHeartsLine() : "");
           }
         } else {
           b.wrongFlash = 1;
           haptic();
+          if (bFree) {
+            bHearts = Math.max(0, bHearts - 1);
+            bScore.textContent = "Шарики волны: " + bCount + " · " + bubbleHeartsLine();
+            if (bHearts <= 0) endBubblesFinal();
+          }
         }
         return;
       }
@@ -539,7 +557,7 @@
 
     let bTimer = null;
     function startBubbles() {
-      bubbles = []; bCount = 0; bMiss = 0; bTime = 45; bActive = true; bFree = false; bLastSpawn = 0;
+      bubbles = []; bCount = 0; bHearts = 3; bTime = 45; bActive = true; bFree = false; bLastSpawn = 0; bRushMul = 1;
       bCanvas.onpointerdown = (e) => {
         const r = bCanvas.getBoundingClientRect();
         hitBubble((e.clientX - r.left) * (bCanvas.width / r.width), (e.clientY - r.top) * (bCanvas.height / r.height));
@@ -547,7 +565,7 @@
       bTimer = setInterval(() => {
         if (bFree) return;
         bTime -= 1;
-        if (bTime <= 0 || bCount >= 15) bubblesMilestone();
+        if (bTime <= 0) bubblesMilestone();
       }, 1000);
       requestAnimationFrame(bubblesLoop);
     }
@@ -558,7 +576,14 @@
       openChoice(
         "✨ Ты умничка! Напряжение сброшено, тело в ритме дня. Завершить или продолжить?",
         () => closeFinal("bubbles", bCount, "🌿 ИИва: первая волна завершена — лёгкость в теле.", "Твой лучший результат"),
-        () => { bFree = true; bActive = true; requestAnimationFrame(bubblesLoop); },
+        () => {
+          bFree = true;
+          bActive = true;
+          bRushMul = 1.38;
+          bHearts = 3;
+          bScore.textContent = "Шарики волны: " + bCount + " · " + bubbleHeartsLine();
+          requestAnimationFrame(bubblesLoop);
+        },
       );
     }
     function endBubblesFinal() {
@@ -743,6 +768,7 @@
         }
       }
       updateTetrisLinesHud();
+      restartTetFallTimer();
       if (tetFree && lines >= 20) endTetrisFinal();
     }
 
@@ -778,6 +804,17 @@
       if (tetClockIv) { clearInterval(tetClockIv); tetClockIv = null; }
     }
 
+    function tetFallIntervalMs() {
+      const tier = Math.floor(lines / 10);
+      return Math.max(58, Math.round(620 / SPEED / (1 + tier * 0.12)));
+    }
+
+    function restartTetFallTimer() {
+      if (tetFallIv) clearInterval(tetFallIv);
+      if (!tetActive) return;
+      tetFallIv = setInterval(tetTick, tetFallIntervalMs());
+    }
+
     function startTetris() {
       stopTetrisIntervals();
       board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
@@ -786,8 +823,7 @@
       document.getElementById("tetris-timer").textContent = "1:30";
       updateTetrisLinesHud();
       document.getElementById("tetris-banner").textContent = em + " " + (FACE[colorKey] || waveName) + " · волна очищает ряды";
-      const fallMs = Math.max(80, Math.round(620 / SPEED));
-      tetFallIv = setInterval(tetTick, fallMs);
+      restartTetFallTimer();
       tetClockIv = setInterval(() => {
         if (tetFree) return;
         tetTimer--;
@@ -810,8 +846,7 @@
           tetActive = true;
           const tEl = document.getElementById("tetris-timer");
           if (tEl) tEl.textContent = "∞";
-          const fallMs = Math.max(80, Math.round(620 / SPEED));
-          tetFallIv = setInterval(tetTick, fallMs);
+          restartTetFallTimer();
         },
       );
     }
