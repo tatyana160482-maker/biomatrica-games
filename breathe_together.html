@@ -64,21 +64,30 @@
       transition: transform 4s cubic-bezier(0.37, 0, 0.2, 1);
     }
     .orb.exhale { transition-duration: 6s; }
-    .word {
-      font-size: 1.12rem;
+    .orb-caption {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 6;
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(1.25rem, 6.2vw, 1.65rem);
       font-weight: 700;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.06em;
       text-align: center;
-      color: #d4af37;
+      color: #ffd700;
+      -webkit-text-stroke: 0.4px #6b5208;
       text-shadow:
-        0 0 14px rgba(255, 215, 0, 0.55),
-        0 1px 2px rgba(0, 0, 0, 0.45);
-      line-height: 1.15;
+        0 0 20px rgba(255, 215, 0, 0.9),
+        0 0 6px rgba(255, 248, 200, 0.95),
+        0 2px 5px rgba(0, 0, 0, 0.55);
+      line-height: 1.1;
       opacity: 0;
-      transition: opacity 0.35s ease;
+      transition: opacity 0.25s ease;
       pointer-events: none;
     }
-    .word.show { opacity: 1; }
+    .orb-caption.show { opacity: 1; }
     .overlay {
       position: fixed;
       inset: 0;
@@ -154,7 +163,8 @@
   <p class="cycle" id="cycle"></p>
   <div class="stage">
     <div class="halo" id="halo"></div>
-    <div class="orb" id="orb"><span class="word" id="word"></span></div>
+    <div class="orb" id="orb"></div>
+    <p class="orb-caption" id="word" aria-live="polite"></p>
   </div>
 
   <script>
