@@ -375,26 +375,22 @@
           dCtx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
           dCtx.fill();
         }
-        if (d.good && dropsFree && !d.missHandled && d.y > BOWL_TOP + d.r + 10) {
-          const inBowlX = Math.abs(d.x - catcherX) < BOWL_HALF_W + d.r * 0.35;
-          if (d.y > BOWL_TOP + 42 || (!inBowlX && d.y > BOWL_TOP + 22)) {
-            d.missHandled = true;
-            dropsLoseHeart();
-            if (!dropsActive) { drops.splice(i, 1); continue; }
-          }
-        }
-        if (d.y > dCanvas.height - 28) {
-          if (d.good && dropsFree && !d.missHandled) {
-            d.missHandled = true;
-            dropsLoseHeart();
-          }
-          drops.splice(i, 1);
-          continue;
-        }
-        if (d.y > BOWL_TOP + 4 && Math.abs(d.x - catcherX) < BOWL_HALF_W + 4) {
+
+
+        const hitBowlY = d.y + d.r * 0.5 >= BOWL_TOP + 6 && d.y - d.r * 0.5 <= dCanvas.height - 6;
+        const hitBowlX = Math.abs(d.x - catcherX) <= BOWL_HALF_W + d.r * 0.45;
+
+        if (hitBowlY && hitBowlX) {
           if (d.good) {
             haptic();
-            if (dropsFree) { waveScore++; dropsHud++; dropsScoreEl.textContent = "Счёт: " + dropsHud + " · " + heartsLine(); }
+            playChime();
+            waveScore++;
+            dropsHud++;
+            if (dropsFree) {
+              dropsScoreEl.textContent = "Счёт: " + dropsHud + " · " + heartsLine();
+            } else {
+              dropsScoreEl.textContent = Math.max(0, dropsTime) + " сек · Поймано: " + dropsHud;
+            }
           } else {
             haptic();
             if (dropsFree) {
@@ -405,7 +401,18 @@
           drops.splice(i, 1);
           continue;
         }
-        if (d.y > dCanvas.height + 10) drops.splice(i, 1);
+
+        if (d.y > dCanvas.height - 16) {
+          if (d.good && dropsFree && !d.missHandled) {
+            d.missHandled = true;
+            dropsLoseHeart();
+          }
+          drops.splice(i, 1);
+          continue;
+        }
+
+
+
       }
       dCtx.textAlign = "center";
       if (dropsFree) {
@@ -435,10 +442,13 @@
         const r = dCanvas.getBoundingClientRect();
         catcherX = (e.clientX - r.left) * (dCanvas.width / r.width);
       };
+
+
+
       dropsTimer = setInterval(() => {
         if (dropsFree) return;
         dropsTime -= 1;
-        dropsScoreEl.textContent = Math.max(0, dropsTime) + " сек";
+        dropsScoreEl.textContent = Math.max(0, dropsTime) + " сек · Поймано: " + dropsHud;
         if (dropsTime <= 0) dropsMilestone();
       }, 1000);
       requestAnimationFrame(dropsLoop);
@@ -454,16 +464,17 @@
           dropsFree = true;
           dropsActive = true;
           dropsRushMul = 1.32;
-          dropsHud = 0;
-          waveScore = 0;
           hearts = 3;
           drops = [];
           dropsLastSpawn = 0;
-          dropsScoreEl.textContent = "Счёт: 0 · " + heartsLine();
+          dropsScoreEl.textContent = "Счёт: " + dropsHud + " · " + heartsLine();
           requestAnimationFrame(dropsLoop);
         },
       );
     }
+
+
+
     function endDropsFinal() {
       dropsActive = false;
       closeFinal("drops", dropsHud, "🌿 ИИва: цель достигнута — цвет дня живёт в тебе.", "Твой лучший результат");
