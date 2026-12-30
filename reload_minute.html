@@ -27,6 +27,12 @@
     .hint { font-size: 0.76rem; color: var(--hint); text-align: center; margin: 6px 0; line-height: 1.35; }
     .banner { text-align: center; font-weight: 600; font-size: 0.82rem; margin-bottom: 6px; }
     canvas.game { display: block; width: 100%; max-width: 420px; margin: 0 auto; border-radius: 14px; background: var(--wave-soft); touch-action: none; }
+    canvas#tetris-canvas {
+      width: min(220px, 94vw);
+      max-width: 220px;
+      height: auto;
+      background: linear-gradient(180deg, var(--wave-soft) 0%, #f8faf9 72%, var(--wave-soft) 100%);
+    }
     .score { text-align: center; font-size: 0.82rem; margin: 6px 0; }
     .tetris-controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; max-width: 420px; margin: 8px auto; }
     .tetris-controls button { border: none; border-radius: 11px; padding: 11px 4px; font-size: 1rem; background: var(--wave-soft); }
@@ -79,7 +85,7 @@
   <section id="panel-tetris" class="panel">
     <div class="banner" id="tetris-banner"></div>
     <p class="score" id="tetris-top"><span id="tetris-timer">1:30</span><span id="tetris-lines"> · Линии: 0</span></p>
-    <canvas id="tetris-canvas" class="game" width="200" height="360" style="max-width:220px"></canvas>
+    <canvas id="tetris-canvas" class="game" width="196" height="372"></canvas>
     <div class="tetris-controls">
       <button type="button" data-act="left">◀</button>
       <button type="button" data-act="rotate">↻</button>
@@ -240,8 +246,10 @@
     let catcherX = dCanvas.width / 2, waveScore = 0, dropsHud = 0, hearts = 3, dropsTime = 45;
     let dropsActive = false, dropsFree = false, drops = [];
     let dropsLastSpawn = 0;
-    const DROPS_MAX_ON_SCREEN = 3;
-    const DROPS_SPAWN_GAP_MS = 1100;
+    let dropsSinceGood = 0;
+    let dropsLastGoodSpawnMs = 0;
+    const DROPS_MAX_ON_SCREEN = 4;
+    const DROPS_SPAWN_GAP_MS = 950;
 
     function heartsLine() {
       return "❤️".repeat(hearts) + (hearts < 3 ? "🖤".repeat(3 - hearts) : "");
@@ -285,6 +293,24 @@
       dCtx.restore();
     }
 
+    function pickDropKey(now) {
+      const goodInPlay = drops.some((d) => d.good && d.y < dCanvas.height + 8);
+      const dryMs = dropsLastGoodSpawnMs ? now - dropsLastGoodSpawnMs : 99999;
+      if (!goodInPlay && (dropsLastGoodSpawnMs === 0 || dryMs > 5000 || dropsSinceGood >= 3)) {
+        dropsSinceGood = 0;
+        dropsLastGoodSpawnMs = now;
+        return colorKey;
+      }
+      if (Math.random() < 0.42) {
+        dropsSinceGood = 0;
+        dropsLastGoodSpawnMs = now;
+        return colorKey;
+      }
+      dropsSinceGood++;
+      const pool = ALL_KEYS.filter((k) => k !== colorKey);
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
     function trySpawnDrop() {
       const now = performance.now();
       if (drops.length >= DROPS_MAX_ON_SCREEN) return;
@@ -298,7 +324,7 @@
         x = 24 + Math.random() * (dCanvas.width - 48);
       }
       if (drops.some((d) => d.y < 120 && Math.abs(d.x - x) < rNew + d.r + 20)) return;
-      const key = ALL_KEYS[Math.floor(Math.random() * ALL_KEYS.length)];
+      const key = pickDropKey(now);
       drops.push({
         x,
         y: -18,
@@ -365,6 +391,8 @@
     function startDrops() {
       waveScore = 0; dropsHud = 0; hearts = 3; dropsTime = 45; drops = []; dropsFree = false; dropsActive = true;
       dropsLastSpawn = 0;
+      dropsSinceGood = 0;
+      dropsLastGoodSpawnMs = 0;
       dropsScoreEl.textContent = "Счёт: 0 · свои: 0 · " + dropsTime + " сек";
       dCanvas.onpointermove = (e) => {
         const r = dCanvas.getBoundingClientRect();
@@ -403,7 +431,7 @@
 
     const BUBBLE_ON_SCREEN_MAX = 5;
     const BUBBLE_SPAWN_GAP_MS = 750;
-    const BUBBLE_LIFE_MS = 3800;
+    const BUBBLE_LIFE_MS = 7600;
     let bLastSpawn = 0;
 
     function bubbleOverlaps(x, y, r) {
@@ -533,8 +561,109 @@
 
     // ——— TETRIS ———
     const COLS = 10, ROWS = 18, BS = 18;
+    const TET_PAD_X = 8;
+    const TET_PAD_TOP = 6;
+    const TET_PEDESTAL_H = 42;
+    const TET_BOARD_W = COLS * BS;
+    const TET_BOARD_H = ROWS * BS;
+    const TET_CANVAS_W = TET_BOARD_W + TET_PAD_X * 2;
+    const TET_CANVAS_H = TET_PAD_TOP + TET_BOARD_H + TET_PEDESTAL_H;
     const tCanvas = document.getElementById("tetris-canvas");
     const tCtx = tCanvas.getContext("2d");
+    tCanvas.width = TET_CANVAS_W;
+    tCanvas.height = TET_CANVAS_H;
+
+    function tetPx(col) { return TET_PAD_X + col * BS; }
+    function tetPy(row) { return TET_PAD_TOP + row * BS; }
+
+    function drawTetrisPedestal() {
+      const top = tetPy(ROWS);
+      const w = TET_BOARD_W;
+      const cx = TET_PAD_X + w / 2;
+      const bottom = TET_CANVAS_H - 3;
+      tCtx.save();
+      const g = tCtx.createLinearGradient(0, top, 0, bottom);
+      g.addColorStop(0, wave + "ee");
+      g.addColorStop(0.45, wave);
+      g.addColorStop(1, wave + "66");
+      tCtx.fillStyle = g;
+      tCtx.beginPath();
+      tCtx.moveTo(TET_PAD_X - 2, top);
+      tCtx.lineTo(TET_PAD_X + w + 2, top);
+      tCtx.lineTo(TET_PAD_X + w + 12, bottom);
+      tCtx.lineTo(TET_PAD_X - 12, bottom);
+      tCtx.closePath();
+      tCtx.fill();
+      tCtx.strokeStyle = "#d4af37";
+      tCtx.lineWidth = 2;
+      tCtx.stroke();
+      tCtx.strokeStyle = "#ffd70088";
+      tCtx.lineWidth = 1;
+      tCtx.beginPath();
+      tCtx.moveTo(TET_PAD_X + 6, top + 10);
+      tCtx.lineTo(TET_PAD_X + w - 6, top + 10);
+      tCtx.stroke();
+      tCtx.fillStyle = "#d4af37aa";
+      for (let i = 0; i < 11; i++) {
+        const t = i / 10;
+        const px = TET_PAD_X + 8 + t * (w - 16);
+        tCtx.beginPath();
+        tCtx.arc(px, top + 22, 2.2, 0, Math.PI * 2);
+        tCtx.fill();
+        if (i % 2 === 0) {
+          tCtx.strokeStyle = "#ffd70055";
+          tCtx.beginPath();
+          tCtx.moveTo(px, top + 14);
+          tCtx.lineTo(px + (i % 4 === 0 ? 4 : -4), top + 30);
+          tCtx.stroke();
+        }
+      }
+      tCtx.fillStyle = wave;
+      tCtx.strokeStyle = "#ffd700";
+      tCtx.lineWidth = 1.5;
+      tCtx.beginPath();
+      tCtx.arc(cx, top + 21, 5.5, 0, Math.PI * 2);
+      tCtx.fill();
+      tCtx.stroke();
+      tCtx.restore();
+    }
+
+    function drawTetrisPlayfield() {
+      tCtx.fillStyle = wave + "1a";
+      tCtx.fillRect(tetPx(0), tetPy(0), TET_BOARD_W, TET_BOARD_H);
+      tCtx.strokeStyle = wave + "30";
+      tCtx.lineWidth = 1;
+      for (let x = 1; x < COLS; x++) {
+        tCtx.beginPath();
+        tCtx.moveTo(tetPx(x), tetPy(0));
+        tCtx.lineTo(tetPx(x), tetPy(ROWS));
+        tCtx.stroke();
+      }
+      for (let y = 1; y < ROWS; y++) {
+        tCtx.beginPath();
+        tCtx.moveTo(tetPx(0), tetPy(y));
+        tCtx.lineTo(tetPx(COLS), tetPy(y));
+        tCtx.stroke();
+      }
+      tCtx.strokeStyle = "#d4af37";
+      tCtx.lineWidth = 2;
+      tCtx.strokeRect(tetPx(0) + 0.5, tetPy(0) + 0.5, TET_BOARD_W - 1, TET_BOARD_H - 1);
+    }
+
+    function drawTetBlock(px, py, isWave) {
+      if (isWave) {
+        tCtx.fillStyle = wave;
+        tCtx.shadowColor = wave;
+        tCtx.shadowBlur = 6;
+      } else {
+        tCtx.fillStyle = "#f4f6ff";
+        tCtx.shadowBlur = 0;
+      }
+      tCtx.fillRect(px + 1, py + 1, BS - 2, BS - 2);
+      tCtx.shadowBlur = 0;
+      tCtx.strokeStyle = isWave ? "#ffd700" : "#d4af37aa";
+      tCtx.strokeRect(px + 1, py + 1, BS - 2, BS - 2);
+    }
     const SHAPES = [[[1,1,1,1]],[[1,1],[1,1]],[[0,1,0],[1,1,1]],[[1,0,0],[1,1,1]],[[0,0,1],[1,1,1]],[[0,1,1],[1,1,0]],[[1,1,0],[0,1,1]]];
     let board, piece, lines = 0, tetTimer = 90, tetActive = false, tetFree = false, tetFallIv = null, tetClockIv = null, pieceNum = 0;
 
@@ -582,14 +711,16 @@
         }
       }
       if (isWave) {
-        [...rows].sort((a, b) => b - a).forEach((row) => {
-          if (row < 0) return;
+        let waveCleared = 0;
+        [...rows].filter((r) => r >= 0).sort((a, b) => b - a).forEach((row) => {
+          if (!board[row].every((c) => c)) return;
           board.splice(row, 1);
           board.unshift(Array(COLS).fill(null));
           lines++;
+          waveCleared++;
           playChime();
-          haptic();
         });
+        if (waveCleared) haptic();
       } else {
         for (let y = ROWS - 1; y >= 0; y--) {
           if (board[y].every((c) => c)) {
@@ -606,41 +737,21 @@
     }
 
     function drawTetris() {
-      tCtx.clearRect(0, 0, tCanvas.width, tCanvas.height);
+      tCtx.clearRect(0, 0, TET_CANVAS_W, TET_CANVAS_H);
+      drawTetrisPedestal();
+      drawTetrisPlayfield();
       for (let y = 0; y < ROWS; y++) {
         for (let x = 0; x < COLS; x++) {
           const c = board[y][x];
           if (!c) continue;
-          if (c.wave) {
-            tCtx.fillStyle = wave;
-            tCtx.fillRect(x * BS + 1, y * BS + 1, BS - 2, BS - 2);
-            tCtx.strokeStyle = "#ffd700";
-            tCtx.strokeRect(x * BS + 1, y * BS + 1, BS - 2, BS - 2);
-          } else {
-            tCtx.fillStyle = "#f4f6ff";
-            tCtx.fillRect(x * BS + 1, y * BS + 1, BS - 2, BS - 2);
-            tCtx.strokeStyle = "#d4af37aa";
-            tCtx.strokeRect(x * BS + 1, y * BS + 1, BS - 2, BS - 2);
-          }
+          drawTetBlock(tetPx(x), tetPy(y), c.wave);
         }
       }
       if (!piece) return;
       for (let y = 0; y < piece.shape.length; y++) {
         for (let x = 0; x < piece.shape[y].length; x++) {
           if (!piece.shape[y][x]) continue;
-          const px = (piece.x + x) * BS, py = (piece.y + y) * BS;
-          if (piece.wave) {
-            tCtx.fillStyle = wave;
-            tCtx.shadowColor = wave;
-            tCtx.shadowBlur = 8;
-          } else {
-            tCtx.fillStyle = "#f8f8ff";
-            tCtx.shadowBlur = 0;
-          }
-          tCtx.fillRect(px + 1, py + 1, BS - 2, BS - 2);
-          tCtx.shadowBlur = 0;
-          tCtx.strokeStyle = piece.wave ? "#ffd700" : "#d4af37";
-          tCtx.strokeRect(px + 1, py + 1, BS - 2, BS - 2);
+          drawTetBlock(tetPx(piece.x + x), tetPy(piece.y + y), piece.wave);
         }
       }
     }
