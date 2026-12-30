@@ -50,27 +50,34 @@
       animation: pulseHalo 2.8s ease-in-out infinite;
     }
     @keyframes pulseHalo { 0%, 100% { transform: scale(0.82); } 50% { transform: scale(1); } }
-    .orb {
+    .breath-core {
       position: relative;
+      z-index: 2;
       width: 52%;
       height: 52%;
+      transition: width 4s cubic-bezier(0.37, 0, 0.2, 1), height 4s cubic-bezier(0.37, 0, 0.2, 1);
+    }
+    .breath-core.exhale {
+      transition-duration: 6s, 6s;
+    }
+    .orb {
+      position: absolute;
+      inset: 0;
       border-radius: 50%;
       background: radial-gradient(circle at 32% 28%, #ffffff88, var(--wave) 45%, #00000033);
       box-shadow: 0 0 40px var(--wave-glow);
+    }
+    .orb-caption {
+      position: absolute;
+      inset: 0;
+      z-index: 8;
+      margin: 0;
+      padding: 0 6px;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 12px;
-      transition: transform 4s cubic-bezier(0.37, 0, 0.2, 1);
-    }
-    .orb.exhale { transition-duration: 6s; }
-    .orb-caption {
-      position: relative;
-      z-index: 8;
-      margin: 0;
-      padding: 0 4px;
       font-family: Georgia, "Times New Roman", serif;
-      font-size: clamp(1.15rem, 5.5vw, 1.55rem);
+      font-size: 26%;
       font-weight: 800;
       letter-spacing: 0.08em;
       text-align: center;
@@ -162,7 +169,8 @@
   <p class="cycle" id="cycle"></p>
   <div class="stage">
     <div class="halo" id="halo"></div>
-    <div class="orb" id="orb">
+    <div class="breath-core" id="breath-core">
+      <div class="orb" id="orb"></div>
       <span class="orb-caption" id="word" aria-live="polite">Вдох</span>
     </div>
   </div>
@@ -211,6 +219,7 @@
       return best;
     }
 
+    const breathCore = document.getElementById("breath-core");
     const orb = document.getElementById("orb");
     const halo = document.getElementById("halo");
     const phaseEl = document.getElementById("phase");
@@ -259,8 +268,14 @@
       droneNodes.filter.frequency.linearRampToValueAtTime(600 + brightness * 1200, t + 0.6);
     }
 
-    function setOrbScale(orbScale) {
-      orb.style.transform = "scale(" + orbScale + ")";
+    const BREATH_BASE_PCT = 52;
+    const BREATH_IN = 1.08;
+    const BREATH_OUT = 0.62;
+    function setBreathScale(mult, exhalePhase) {
+      const pct = (BREATH_BASE_PCT * Number(mult)).toFixed(2) + "%";
+      breathCore.style.width = pct;
+      breathCore.style.height = pct;
+      breathCore.classList.toggle("exhale", !!exhalePhase);
     }
     function breathLabel(text) {
       wordEl.textContent = text;
@@ -268,8 +283,7 @@
     }
     function inhale() {
       document.body.classList.remove("idle");
-      orb.classList.remove("exhale");
-      setOrbScale(1.08);
+      setBreathScale(BREATH_IN, false);
       halo.style.transform = "scale(1.05)";
       phaseEl.textContent = "";
       phaseEl.style.display = "none";
@@ -277,8 +291,7 @@
       setDrone(1);
     }
     function exhale() {
-      orb.classList.add("exhale");
-      setOrbScale(0.62);
+      setBreathScale(BREATH_OUT, true);
       halo.style.transform = "scale(0.88)";
       breathLabel("Выдох");
       if (powerWord && scene === "powerword") {
