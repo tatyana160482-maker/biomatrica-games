@@ -186,7 +186,7 @@
 
     document.getElementById("start-text").innerHTML =
       "Сегодня твоя волна — " + emoji + " <b>" + waveLabel + "</b> · Нота " + noteName + ".<br><br>"
-      + "Сделаем <b>" + pulse + "</b> спокойных циклов дыхания в твоём ритме.";
+      + "Сделаем <b>" + pulse + "</b> вдохов — столько же циклов: один вдох и один выдох.";
 
     function recordBest() {
       const k = "mx_rec_breath";
@@ -278,7 +278,7 @@
       const best = saveRecord(score);
       document.getElementById("final-text").textContent = text;
       document.getElementById("final-record").textContent =
-        "Личный рекорд дыхания: " + best + " циклов за сессию";
+        "Личный рекорд дыхания: " + best + " вдохов (циклов) за сессию";
       document.getElementById("final-overlay").classList.remove("hidden");
       if (tg && tg.sendData) {
         tg.sendData(JSON.stringify({
@@ -305,7 +305,8 @@
       round += 1;
       for (let i = 1; i <= pulse; i++) {
         if (!running) return;
-        cycleEl.textContent = "Круг " + round + " · цикл " + i + " из " + pulse;
+        const roundHint = maxRounds > 1 ? " · круг " + round : "";
+        cycleEl.textContent = "Вдох " + i + " из " + pulse + roundHint;
         inhale(); await wait(4000);
         if (!running) return;
         exhale(); await wait(6000);
