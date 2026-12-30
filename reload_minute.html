@@ -78,7 +78,7 @@
   <section id="panel-bubbles" class="panel">
     <div class="banner" id="bubbles-banner"></div>
     <canvas id="bubbles-canvas" class="game" width="360" height="420"></canvas>
-    <p class="score" id="bubbles-score">Шарики волны: 0</p>
+    <p class="score" id="bubbles-score">45 сек</p>
     <div class="overlay hidden" id="bubbles-local"></div>
   </section>
 
@@ -475,7 +475,7 @@
     const bCanvas = document.getElementById("bubbles-canvas");
     const bCtx = bCanvas.getContext("2d");
     const bScore = document.getElementById("bubbles-score");
-    let bubbles = [], bCount = 0, bHearts = 5, bTime = 45, bActive = false, bFree = false;
+    let bubbles = [], bHud = 0, bHearts = 5, bTime = 45, bActive = false, bFree = false;
 
     const BUBBLE_ON_SCREEN_MAX = 4;
     const BUBBLE_SPAWN_GAP_MS = 520;
@@ -487,9 +487,14 @@
       const h = Math.max(0, Math.min(BUBBLE_HEARTS_MAX, bHearts));
       return "❤️".repeat(h) + "🖤".repeat(BUBBLE_HEARTS_MAX - h);
     }
+    function bubbleLoseHeart() {
+      bHearts = Math.max(0, bHearts - 1);
+      bScore.textContent = "Счёт: " + bHud + " · " + bubbleHeartsLine();
+      if (bHearts <= 0) endBubblesFinal();
+    }
     function bubbleSpeedMul() {
       if (!bFree) return 1;
-      const tier = Math.floor(bCount / 10);
+      const tier = Math.floor(bHud / 10);
       return 1 + tier * 0.11;
     }
     function bubbleLifeMs() { return BUBBLE_LIFE_MS / bubbleSpeedMul(); }
@@ -553,22 +558,25 @@
         if (b.pop > 0) b.pop += 0.18;
         else if (b.wrongFlash > 0) b.wrongFlash -= 0.12;
         else if (!b.expired && now - b.born >= bubbleLifeMs()) {
-          if (bFree && b.key === colorKey) {
-            bHearts = Math.max(0, bHearts - 1);
-            bScore.textContent = "Шарики волны: " + bCount + " · " + bubbleHeartsLine();
-            if (bHearts <= 0) endBubblesFinal();
-          }
+          if (bFree && b.key === colorKey) bubbleLoseHeart();
           b.expired = true;
           b.pop = 0.06;
         }
         drawOneBubble(b);
       });
       bubbles = bubbles.filter((b) => !b.expired || b.pop < 1.05);
-      if (!bFree) {
-        bCtx.fillStyle = "#333";
-        bCtx.font = "bold 16px sans-serif";
-        bCtx.textAlign = "center";
-        bCtx.fillText(String(Math.ceil(bTime)), bCanvas.width / 2, 22);
+      bCtx.textAlign = "center";
+      if (bFree) {
+        bCtx.fillStyle = "#1a1a1a";
+        bCtx.font = "bold 28px system-ui, sans-serif";
+        bCtx.fillText(String(bHud), bCanvas.width / 2, 32);
+      } else {
+        bCtx.fillStyle = "#1a1a1a";
+        bCtx.font = "bold 28px system-ui, sans-serif";
+        bCtx.fillText(String(Math.ceil(bTime)), bCanvas.width / 2, 32);
+        bCtx.font = "bold 14px system-ui, sans-serif";
+        bCtx.fillStyle = "#555";
+        bCtx.fillText("сек", bCanvas.width / 2, 52);
       }
       requestAnimationFrame(bubblesLoop);
     }
@@ -581,18 +589,16 @@
         if (b.key === colorKey) {
           if (!b.pop) {
             b.pop = 0.05;
-            bCount++;
             haptic(); playChime();
-            bScore.textContent = "Шарики волны: " + bCount + (bFree ? " · " + bubbleHeartsLine() : "");
+            if (bFree) {
+              bHud++;
+              bScore.textContent = "Счёт: " + bHud + " · " + bubbleHeartsLine();
+            }
           }
         } else {
           b.wrongFlash = 1;
           haptic();
-          if (bFree) {
-            bHearts = Math.max(0, bHearts - 1);
-            bScore.textContent = "Шарики волны: " + bCount + " · " + bubbleHeartsLine();
-            if (bHearts <= 0) endBubblesFinal();
-          }
+          if (bFree) bubbleLoseHeart();
         }
         return;
       }
@@ -600,7 +606,8 @@
 
     let bTimer = null;
     function startBubbles() {
-      bubbles = []; bCount = 0; bHearts = BUBBLE_HEARTS_MAX; bTime = 45; bActive = true; bFree = false; bLastSpawn = 0;
+      bubbles = []; bHud = 0; bHearts = BUBBLE_HEARTS_MAX; bTime = 45; bActive = true; bFree = false; bLastSpawn = 0;
+      bScore.textContent = bTime + " сек";
       bCanvas.onpointerdown = (e) => {
         const r = bCanvas.getBoundingClientRect();
         hitBubble((e.clientX - r.left) * (bCanvas.width / r.width), (e.clientY - r.top) * (bCanvas.height / r.height));
@@ -608,6 +615,7 @@
       bTimer = setInterval(() => {
         if (bFree) return;
         bTime -= 1;
+        bScore.textContent = Math.max(0, bTime) + " сек";
         if (bTime <= 0) bubblesMilestone();
       }, 1000);
       requestAnimationFrame(bubblesLoop);
@@ -618,22 +626,22 @@
       bActive = false;
       openChoice(
         "✨ Ты умничка! Напряжение сброшено, тело в ритме дня. Завершить или продолжить?",
-        () => closeFinal("bubbles", bCount, "🌿 ИИва: первая волна завершена — лёгкость в теле.", "Твой лучший результат"),
+        () => closeFinal("bubbles", bHud, "🌿 ИИва: первая волна завершена — лёгкость в теле.", "Твой лучший результат"),
         () => {
           bFree = true;
           bActive = true;
-          bCount = 0;
+          bHud = 0;
           bHearts = BUBBLE_HEARTS_MAX;
           bubbles = [];
           bLastSpawn = 0;
-          bScore.textContent = "Шарики волны: 0 · " + bubbleHeartsLine();
+          bScore.textContent = "Счёт: 0 · " + bubbleHeartsLine();
           requestAnimationFrame(bubblesLoop);
         },
       );
     }
     function endBubblesFinal() {
       bActive = false;
-      closeFinal("bubbles", bCount, "🌿 ИИва: небо чистое, напряжение растаяло.", "Твой лучший результат");
+      closeFinal("bubbles", bHud, "🌿 ИИва: небо чистое, напряжение растаяло.", "Твой лучший результат");
     }
 
     // ——— TETRIS ———
