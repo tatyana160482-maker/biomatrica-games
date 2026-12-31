@@ -148,16 +148,58 @@
     function haptic() {
       try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); } catch (e) {}
     }
+
+
+    const DAY_WAVE_SPEC = {
+      green:   { hz: 349.23, beat: 4.5 },  // 1. Зелёный (Фа · 4.5 Гц)
+      soft1:   { hz: 349.23, beat: 4.5 },  // (Мягкий контур М-1)
+      blue:    { hz: 392.00, beat: 6.2 },  // 2. Синий (Соль · 6.2 Гц)
+      soft2:   { hz: 392.00, beat: 6.2 },  // (Мягкий контур М-2)
+      violet:  { hz: 440.00, beat: 7.83 }, // 3. Фиолетовый (Ля · 7.83 Гц)
+      purple:  { hz: 440.00, beat: 7.83 }, // (синоним фиолетового)
+      red:     { hz: 523.25, beat: 10.5 }, // 4. Красный (До · 10.5 Гц)
+      yellow:  { hz: 587.33, beat: 12.5 }, // 5. Жёлтый (Ре · 12.5 Гц)
+      orange:  { hz: 659.25, beat: 14.1 }, // 6. Оранжевый (Ми · 14.1 Гц)
+      diamond: { hz: 466.16, beat: 21.5 }, // 7. Алмазный (Си-бемоль · 21.5 Гц)
+      soft3:   { hz: 466.16, beat: 7.83 }, // (Мягкий контур М-3)
+    };
+
+    const courseDay = Math.max(1, parseInt(params.get("day") || "1", 10) || 1);
+    const octaveMul = courseDay <= 28 ? 1 : (courseDay <= 56 ? 1.5 : 2); // Повышение высоты по месяцам
+
+    let sharedAudioCtx = null;
+
     function playChime() {
       try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.frequency.value = 880;
-        g.gain.value = 0.1;
-        o.connect(g); g.connect(ctx.destination);
-        o.start(); o.stop(ctx.currentTime + 0.25);
+        if (!sharedAudioCtx) {
+          sharedAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (sharedAudioCtx.state === "suspended") sharedAudioCtx.resume();
+        const spec = DAY_WAVE_SPEC[colorKey] || DAY_WAVE_SPEC.green;
+        const baseFreq = spec.hz * octaveMul;
+        const now = sharedAudioCtx.currentTime;
+
+        [
+          { freq: baseFreq, peak: 0.11 },
+          { freq: baseFreq + spec.beat, peak: 0.08 },
+          { freq: baseFreq * 1.5, peak: 0.035 },
+        ].forEach(({ freq, peak }) => {
+          const o = sharedAudioCtx.createOscillator();
+          const g = sharedAudioCtx.createGain();
+          o.type = "sine";
+          o.frequency.setValueAtTime(freq, now);
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.exponentialRampToValueAtTime(peak, now + 0.04);
+          g.gain.exponentialRampToValueAtTime(0.0005, now + 0.62);
+          o.connect(g);
+          g.connect(sharedAudioCtx.destination);
+          o.start(now);
+          o.stop(now + 0.65);
+        });
       } catch (e) {}
     }
+
+
     function recordOf(game) {
       const k = "mx_rec_" + game;
       const url = parseInt(params.get("rec_" + game) || "0", 10) || 0;
