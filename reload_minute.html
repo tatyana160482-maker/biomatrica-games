@@ -86,12 +86,15 @@
     <div class="banner" id="tetris-banner"></div>
     <p class="score" id="tetris-top"><span id="tetris-timer">1:30</span><span id="tetris-lines"> · Линии: 0</span><span id="tetris-pts"> · Очки: 0</span></p>
     <canvas id="tetris-canvas" class="game" width="196" height="372"></canvas>
-    <div class="tetris-controls">
+
+    <div class="tetris-controls" style="max-width: 240px; grid-template-columns: repeat(3, 1fr);">
       <button type="button" data-act="left">◀</button>
       <button type="button" data-act="rotate">↻</button>
       <button type="button" data-act="right">▶</button>
-      <button type="button" data-act="down" class="wide">Вниз</button>
+      <button type="button" data-act="down" style="grid-column: span 3; font-size: 0.86rem; font-weight: 600;">⬇ Вниз</button>
+      <button type="button" data-act="finish" style="grid-column: span 3; font-size: 0.84rem; font-weight: 600; background: var(--btn); color: var(--btn-text); margin-top: 2px;">✨ Завершить и сохранить</button>
     </div>
+
     <div class="overlay hidden" id="tetris-local"></div>
   </section>
 
@@ -875,7 +878,6 @@
       }
       updateTetrisLinesHud();
       restartTetFallTimer();
-      if (tetFree && lines >= 20) endTetrisFinal();
     }
 
     function drawTetris() {
@@ -912,7 +914,7 @@
 
     function tetFallIntervalMs() {
       const tier = Math.floor(lines / 10);
-      return Math.max(58, Math.round(620 / SPEED / (1 + tier * 0.12)));
+      return Math.max(70, Math.round((620 / SPEED) * Math.pow(0.75, tier)));
     }
 
     function restartTetFallTimer() {
@@ -977,6 +979,10 @@
           while (!collide(piece, 0, 1)) piece.y++;
           lockTetPiece();
           haptic();
+        }
+        if (a === "finish") {
+          endTetrisFinal();
+          return;
         }
         drawTetris();
       });
