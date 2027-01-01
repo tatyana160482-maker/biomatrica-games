@@ -34,7 +34,11 @@
       font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
       font-style: italic;
       font-size: 1.15rem;
-      color: var(--text);
+      font-weight: 600;
+      color: #ffe566;
+      text-shadow:
+        0 0 12px rgba(255, 215, 0, 0.65),
+        0 1px 4px rgba(0, 0, 0, 0.7);
       min-height: 1.5em;
       text-align: center;
       margin: 6px 0;
@@ -64,10 +68,12 @@
       width: 52%;
       height: 52%;
       container-type: size;
-      transition: width 4s cubic-bezier(0.37, 0, 0.2, 1), height 4s cubic-bezier(0.37, 0, 0.2, 1);
+      transform: scale(1);
+      transition: transform 4s cubic-bezier(0.37, 0, 0.2, 1);
+      will-change: transform;
     }
     .breath-core.exhale {
-      transition-duration: 6s, 6s;
+      transition-duration: 6s;
     }
     .orb {
       position: absolute;
@@ -296,13 +302,10 @@
       } catch (e) {}
     }
 
-    const BREATH_BASE_PCT = 52;
     const BREATH_IN = 1.08;
     const BREATH_OUT = 0.62;
     function setBreathScale(mult, exhalePhase) {
-      const pct = (BREATH_BASE_PCT * Number(mult)).toFixed(2) + "%";
-      breathCore.style.width = pct;
-      breathCore.style.height = pct;
+      breathCore.style.transform = "scale(" + Number(mult).toFixed(3) + ")";
       breathCore.classList.toggle("exhale", !!exhalePhase);
     }
     function breathLabel(text) {
