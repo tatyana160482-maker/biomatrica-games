@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Гармонизация · SOS</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --wave: #2ecc71;
+      --wave-glow: rgba(46, 204, 113, 0.45);
+      --bg: var(--tg-theme-bg-color, #0d1117);
+      --text: var(--tg-theme-text-color, #f0f3f6);
+      --hint: var(--tg-theme-hint-color, #9aa4b2);
+      --btn: var(--tg-theme-button-color, #2ecc71);
+      --btn-text: var(--tg-theme-button-text-color, #fff);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(ellipse at 50% 20%, var(--wave-glow), transparent 55%), var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 14px 28px;
+    }
+    .topbar { width: 100%; max-width: 420px; display: flex; justify-content: flex-end; min-height: 40px; }
+    .mute { border: none; background: transparent; font-size: 1.35rem; cursor: pointer; }
+    h1 { font-size: 1.1rem; margin: 0 0 6px; text-align: center; }
+    .phase {
+      font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+      font-style: italic;
+      font-size: 1.15rem;
+      color: var(--text);
+      min-height: 1.5em;
+      text-align: center;
+      margin: 6px 0;
+    }
+    .cycle { font-size: 0.78rem; color: var(--hint); margin-bottom: 12px; }
+    .stage {
+      position: relative;
+      width: min(78vw, 300px);
+      height: min(78vw, 300px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 8px 0;
+    }
+    .halo {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--wave-glow) 0%, transparent 70%);
+      filter: blur(8px);
+      animation: pulseHalo 2.8s ease-in-out infinite;
+    }
+    @keyframes pulseHalo { 0%, 100% { transform: scale(0.82); } 50% { transform: scale(1); } }
+    .breath-core {
+      position: relative;
+      z-index: 2;
+      width: 52%;
+      height: 52%;
+      container-type: size;
+      transition: width 4s cubic-bezier(0.37, 0, 0.2, 1), height 4s cubic-bezier(0.37, 0, 0.2, 1);
+    }
+    .breath-core.exhale {
+      transition-duration: 6s, 6s;
+    }
+    .orb {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, #ffffff88, var(--wave) 45%, #00000033);
+      box-shadow: 0 0 40px var(--wave-glow);
+    }
+    .orb-caption {
+      position: absolute;
+      inset: 0;
+      z-index: 8;
+      margin: 0;
+      padding: 0 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+      font-style: italic;
+      font-size: 13cqmin;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-align: center;
+      color: #ffe566;
+      -webkit-text-stroke: 0.6px #4a3800;
+      paint-order: stroke fill;
+      text-shadow:
+        0 0 3px #1a1200,
+        0 0 22px rgba(255, 215, 0, 0.95),
+        0 2px 6px rgba(0, 0, 0, 0.7);
+      line-height: 1.05;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    body.idle .orb-caption { opacity: 0; }
+    body:not(.idle) .orb-caption { opacity: 1; }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: #000a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 30;
+    }
+    .overlay.hidden { display: none; }
+    .card {
+      background: var(--bg);
+      border-radius: 18px;
+      padding: 22px 16px;
+      max-width: 340px;
+      text-align: center;
+      line-height: 1.45;
+    }
+    .card .orb-preview {
+      width: 100px;
+      height: 100px;
+      margin: 0 auto 14px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 25%, #fffe, var(--wave));
+      box-shadow: 0 0 30px var(--wave-glow);
+      animation: pulseHalo 2.5s ease-in-out infinite;
+    }
+    .card p { font-size: 0.9rem; margin: 0 0 14px; }
+    .card button {
+      display: block;
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .card .primary { background: var(--btn); color: var(--btn-text); }
+    .card .ghost { background: transparent; border: 1px solid var(--wave); color: var(--text); }
+    .record { font-size: 0.8rem; color: var(--hint); margin-top: 10px; }
+  </style>
+</head>
+<body class="idle">
+  <div class="overlay" id="start-overlay">
+    <div class="card">
+      <div class="orb-preview"></div>
+      <p id="start-text"></p>
+      <button type="button" class="primary" id="camertone-start">✨ Начать практику</button>
+    </div>
+  </div>
+  <div class="overlay hidden" id="choice-overlay">
+    <div class="card">
+      <p id="choice-text"></p>
+      <button type="button" class="primary" id="btn-finish">✨ Завершить и вернуться в бот</button>
+      <button type="button" class="ghost" id="btn-continue">▶️ Продолжить игру</button>
+    </div>
+  </div>
+  <div class="overlay hidden" id="final-overlay">
+    <div class="card">
+      <p id="final-text"></p>
+      <p class="record" id="final-record"></p>
+      <button type="button" class="primary" id="final-close">✨ Закрыть</button>
+    </div>
+  </div>
+
+  <div class="topbar">
+    <button type="button" class="mute" id="mute-btn" aria-label="Звук">🔊</button>
+  </div>
+  <h1>🕊 Шар гармонизации</h1>
+  <p class="cycle" id="cycle"></p>
+  <div class="stage">
+    <div class="halo" id="halo"></div>
+    <div class="breath-core" id="breath-core">
+      <div class="orb" id="orb"></div>
+      <span class="orb-caption" id="word" aria-live="polite">Я в безопасности</span>
+    </div>
+  </div>
+  <p class="phase" id="phase"></p>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const params = new URLSearchParams(location.search);
+    const pulse = Math.max(1, Math.min(12, parseInt(params.get("pulse") || "4", 10) || 4));
+    const gender = (params.get("gender") || "f").toLowerCase().startsWith("m") ? "m" : "f";
+    const scene = (params.get("scene") || "wakeup").slice(0, 24);
+
+    const after = (params.get("after") || "").slice(0, 24);
+    const powerWord = (params.get("word") || "").trim();
+    const noteName = (params.get("note") || "Фа").trim();
+    const waveLabel = (params.get("wave") || "Зелёный").trim();
+    let hz = parseFloat((params.get("hz") || "196").replace(",", "."));
+    if (!hz || hz < 80) hz = 196;
+
+    const WAVE_EMOJI = { green: "🟢", blue: "🔵", violet: "🟣", red: "🔴", yellow: "🟡", orange: "🟠", diamond: "💎" };
+    const colors = {
+      green: "#00A86B", blue: "#0F52BA", violet: "#6F2DA8", red: "#E0115F",
+      yellow: "#FFD700", orange: "#FF7F00", diamond: "#B9F2FF"
+    };
+    const soft = parseInt(params.get("soft") || "0", 10) || 0;
+    const slug = (params.get("color") || "green").toLowerCase();
+    const softColors = { soft1: "#7FD8BE", soft2: "#89CFF0", soft3: "#F8FAFC" };
+    const wave = soft >= 1 && soft <= 3 ? (softColors["soft" + soft] || softColors.soft1) : (colors[slug] || colors.green);
+    const emoji = WAVE_EMOJI[slug] || "🟢";
+    document.documentElement.style.setProperty("--wave", wave);
+    document.documentElement.style.setProperty("--wave-glow", wave + "66");
+
+    document.getElementById("start-text").innerHTML =
+      "Сегодня твоя волна — " + emoji + " <b>" + waveLabel + "</b> · Нота " + noteName + ".<br><br>"
+      + "Сделаем <b>" + pulse + "</b> вдохов — столько же циклов: один вдох и один выдох.";
+
+    function recordBest() {
+      const k = "mx_rec_breath";
+      const fromBot = parseInt(params.get("rec_breath") || "0", 10) || 0;
+      const ls = parseInt(localStorage.getItem(k) || "0", 10) || 0;
+      return Math.max(fromBot, ls);
+    }
+    function saveRecord(v) {
+      const k = "mx_rec_breath";
+      const best = Math.max(recordBest(), v);
+      localStorage.setItem(k, String(best));
+      return best;
+    }
+
+    const breathCore = document.getElementById("breath-core");
+    const orb = document.getElementById("orb");
+    const halo = document.getElementById("halo");
+    const phaseEl = document.getElementById("phase");
+    const cycleEl = document.getElementById("cycle");
+    const wordEl = document.getElementById("word");
+
+    let muted = false, audioCtx = null, master = null, running = false;
+    let totalCycles = 0, maxRounds = 1, round = 0, freeMode = false;
+
+    function ensureAudio() {
+      if (audioCtx) return;
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      master = audioCtx.createGain();
+      master.gain.value = muted ? 0 : 0.22;
+      master.connect(audioCtx.destination);
+    }
+
+    function playBell() {
+      if (!audioCtx || muted) return;
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(hz * 2, audioCtx.currentTime);
+      g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.55);
+      o.connect(g); g.connect(master);
+      o.start(); o.stop(audioCtx.currentTime + 0.6);
+    }
+
+    let droneNodes = null;
+    function setDrone(brightness) {
+      if (!audioCtx || muted) return;
+      const t = audioCtx.currentTime;
+      if (!droneNodes) {
+        const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator();
+        const filter = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+        o1.type = "sine"; o2.type = "triangle";
+        o1.frequency.value = hz; o2.frequency.value = hz * 1.5;
+        filter.type = "lowpass"; filter.frequency.value = 900;
+        g.gain.value = 0.0001;
+        o1.connect(filter); o2.connect(filter); filter.connect(g); g.connect(master);
+        o1.start(); o2.start();
+        droneNodes = { o1, o2, g, filter };
+      }
+      droneNodes.g.gain.cancelScheduledValues(t);
+      droneNodes.g.gain.setValueAtTime(droneNodes.g.gain.value, t);
+      droneNodes.g.gain.linearRampToValueAtTime(0.08 + brightness * 0.14, t + 0.6);
+      droneNodes.filter.frequency.linearRampToValueAtTime(600 + brightness * 1200, t + 0.6);
+    }
+
+    function stopDrone() {
+      if (!droneNodes || !audioCtx) return;
+      const nodes = droneNodes;
+      droneNodes = null;
+      const t = audioCtx.currentTime;
+      try {
+        nodes.g.gain.cancelScheduledValues(t);
+        nodes.g.gain.setValueAtTime(nodes.g.gain.value, t);
+        nodes.g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+        nodes.o1.stop(t + 0.45);
+        nodes.o2.stop(t + 0.45);
+      } catch (e) {}
+    }
+
+    const BREATH_BASE_PCT = 52;
+    const BREATH_IN = 1.08;
+    const BREATH_OUT = 0.62;
+    function setBreathScale(mult, exhalePhase) {
+      const pct = (BREATH_BASE_PCT * Number(mult)).toFixed(2) + "%";
+      breathCore.style.width = pct;
+      breathCore.style.height = pct;
+      breathCore.classList.toggle("exhale", !!exhalePhase);
+    }
+    function breathLabel(text) {
+      wordEl.textContent = text;
+      wordEl.style.opacity = "1";
+    }
+    const SOS_PHRASES = [
+      { f: "Я в безопасности", m: "Я в безопасности" },
+      { f: "Я спокойна и устойчива", m: "Я спокоен и устойчив" },
+      { f: "Я в гармонии", m: "Я в гармонии" },
+      { f: "Я в достаточности", m: "Я в достаточности" },
+      { f: "Я наполнена силой", m: "Я наполнен силой" },
+      { f: "Моё тело расслаблено", m: "Моё тело расслаблено" },
+      { f: "Я опираюсь на себя", m: "Я опираюсь на себя" },
+      { f: "Я защищена и любима", m: "Я защищён и любим" },
+      { f: "Я в тишине и покое", m: "Я в тишине и покое" },
+      { f: "Мне всего хватает", m: "Мне всего хватает" },
+      { f: "Я принимаю себя", m: "Я принимаю себя" },
+      { f: "Мой ритм ровный", m: "Мой ритм ровный" }
+    ];
+    let phraseIdx = 0;
+
+    function inhale() {
+      document.body.classList.remove("idle");
+      setBreathScale(BREATH_IN, false);
+      halo.style.transform = "scale(1.05)";
+      const item = SOS_PHRASES[phraseIdx % SOS_PHRASES.length];
+      phraseIdx += 1;
+      breathLabel(item[gender]);
+      phaseEl.style.display = "block";
+      phaseEl.textContent = "Вдыхаю спокойствие и свет...";
+      setDrone(1);
+    }
+
+    function exhale() {
+      setBreathScale(BREATH_OUT, true);
+      halo.style.transform = "scale(0.88)";
+      breathLabel("Выдох");
+      phaseEl.style.display = "block";
+      phaseEl.textContent = (powerWord && scene === "powerword")
+        ? powerWord
+        : "Отпускаю всё лишнее...";
+      setDrone(0.15);
+    }
+    }
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    function showChoice(text) {
+      stopDrone();
+      document.getElementById("choice-text").textContent = text;
+      document.getElementById("choice-overlay").classList.remove("hidden");
+    }
+    function showFinal(text, score) {
+      stopDrone();
+      const best = saveRecord(score);
+      document.getElementById("final-text").textContent = text;
+      document.getElementById("final-record").textContent =
+        "Личный рекорд дыхания: " + best + " вдохов (циклов) за сессию";
+      document.getElementById("final-overlay").classList.remove("hidden");
+      if (tg && tg.sendData) {
+        tg.sendData(JSON.stringify({
+          app: "sos_harmony", scene, after, done: true, final: true, score,
+        }));
+      }
+    }
+
+    document.getElementById("btn-finish").onclick = () => {
+      running = false;
+      stopDrone();
+      showFinal("✨ Дыхательный цикл завершён, нервная система в покое.", totalCycles);
+    };
+    document.getElementById("btn-continue").onclick = () => {
+      document.getElementById("choice-overlay").classList.add("hidden");
+      freeMode = true;
+      maxRounds = 2;
+      running = true;
+      if (round < maxRounds) runRound();
+    };
+    document.getElementById("final-close").onclick = () => {
+      stopDrone();
+      if (tg && tg.close) tg.close();
+    };
+
+    async function runRound() {
+      round += 1;
+      for (let i = 1; i <= pulse; i++) {
+        if (!running) return;
+        const roundHint = maxRounds > 1 ? " · круг " + round : "";
+        cycleEl.textContent = "Вдох " + i + " из " + pulse + roundHint;
+        inhale(); await wait(4000);
+        if (!running) return;
+        exhale(); await wait(6000);
+        if (!running) return;
+        playBell(); await wait(400);
+        totalCycles += 1;
+      }
+      if (round >= maxRounds && freeMode) {
+        playBell();
+        showFinal("✨ Гармония завершена — финальный перезвон.", totalCycles);
+        running = false;
+        return;
+      }
+      if (round >= 1 && !freeMode) {
+        running = false;
+        showChoice(
+          "✨ Дыхательный цикл завершён, нервная система в покое. "
+          + "Можешь завершить практику или продолжить игру в удовольствие (счёт сохранится)."
+        );
+      }
+    }
+
+    async function startPractice() {
+      document.getElementById("start-overlay").classList.add("hidden");
+      ensureAudio();
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+      running = true;
+      await runRound();
+    }
+
+    document.getElementById("camertone-start").addEventListener("click", startPractice);
+    document.getElementById("mute-btn").addEventListener("click", () => {
+      muted = !muted;
+      document.getElementById("mute-btn").textContent = muted ? "🔇" : "🔊";
+      if (master) master.gain.value = muted ? 0 : 0.22;
+      if (muted) stopDrone();
+    });
+  </script>
+</body>
+</html>
