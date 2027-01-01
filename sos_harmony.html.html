@@ -30,18 +30,23 @@
     .topbar { width: 100%; max-width: 420px; display: flex; justify-content: flex-end; min-height: 40px; }
     .mute { border: none; background: transparent; font-size: 1.35rem; cursor: pointer; }
     h1 { font-size: 1.1rem; margin: 0 0 6px; text-align: center; }
-    .phase {
+    .arc-phrase {
+      position: absolute;
+      inset: -14px;
+      width: calc(100% + 28px);
+      height: calc(100% + 28px);
+      z-index: 5;
+      pointer-events: none;
+      overflow: visible;
+    }
+    .arc-phrase text {
       font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
       font-style: italic;
-      font-size: 1.15rem;
+      font-size: 17.5px;
       font-weight: 600;
-      color: #ffe566;
-      text-shadow:
-        0 0 12px rgba(255, 215, 0, 0.65),
-        0 1px 4px rgba(0, 0, 0, 0.7);
-      min-height: 1.5em;
-      text-align: center;
-      margin: 6px 0;
+      fill: #ffe566;
+      filter: drop-shadow(0 0 8px rgba(255, 215, 0, 0.75)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8));
+      letter-spacing: 0.03em;
     }
     .cycle { font-size: 0.78rem; color: var(--hint); margin-bottom: 12px; }
     .stage {
@@ -184,12 +189,19 @@
   <p class="cycle" id="cycle"></p>
   <div class="stage">
     <div class="halo" id="halo"></div>
+    <svg class="arc-phrase" viewBox="0 0 300 300" aria-hidden="true">
+      <defs>
+        <path id="top-arc" d="M 28,150 A 122,122 0 1,1 272,150" />
+      </defs>
+      <text>
+        <textPath id="phase" href="#top-arc" startOffset="50%" text-anchor="middle"></textPath>
+      </text>
+    </svg>
     <div class="breath-core" id="breath-core">
       <div class="orb" id="orb"></div>
       <span class="orb-caption" id="word" aria-live="polite">Я в безопасности</span>
     </div>
   </div>
-  <p class="phase" id="phase"></p>
 
   <script>
     const tg = window.Telegram && window.Telegram.WebApp;
@@ -335,7 +347,6 @@
       const item = SOS_PHRASES[phraseIdx % SOS_PHRASES.length];
       phraseIdx += 1;
       breathLabel(item[gender]);
-      phaseEl.style.display = "block";
       phaseEl.textContent = "Вдыхаю спокойствие и свет...";
       setDrone(1);
     }
@@ -344,7 +355,6 @@
       setBreathScale(BREATH_OUT, true);
       halo.style.transform = "scale(0.88)";
       breathLabel("Выдох");
-      phaseEl.style.display = "block";
       phaseEl.textContent = (powerWord && scene === "powerword")
         ? powerWord
         : "Отпускаю всё лишнее...";
