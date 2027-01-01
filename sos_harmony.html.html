@@ -42,12 +42,25 @@
     .arc-phrase text {
       font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
       font-style: italic;
-      font-size: 17.5px;
-      font-weight: 600;
+      font-size: 16.5px;
+      font-weight: 500;
       fill: #ffe566;
       filter: drop-shadow(0 0 8px rgba(255, 215, 0, 0.75)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8));
-      letter-spacing: 0.03em;
+      letter-spacing: 0.14em;
     }
+    .bottom-hint {
+      font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+      font-style: italic;
+      font-size: 0.92rem;
+      font-weight: 400;
+      letter-spacing: 0.08em;
+      color: var(--hint);
+      opacity: 0.72;
+      text-align: center;
+      margin: 14px 0 0;
+      transition: opacity 0.3s ease;
+    }
+    body.idle .bottom-hint { opacity: 0; }
     .cycle { font-size: 0.78rem; color: var(--hint); margin-bottom: 12px; }
     .stage {
       position: relative;
@@ -202,6 +215,7 @@
       <span class="orb-caption" id="word" aria-live="polite">Я в безопасности</span>
     </div>
   </div>
+  <p class="bottom-hint">Дыши в такт со мной</p>
 
   <script>
     const tg = window.Telegram && window.Telegram.WebApp;
