@@ -329,23 +329,8 @@
       if (activeTab === "tetris") startTetris();
     };
 
-    function stopAllGames() {
-      dropsActive = false;
-      dropsKeyDir = 0;
-      if (dropsTimer) { clearInterval(dropsTimer); dropsTimer = null; }
-      if (dropsRafId) { cancelAnimationFrame(dropsRafId); dropsRafId = null; }
-
-      bActive = false;
-      if (bTimer) { clearInterval(bTimer); bTimer = null; }
-
-      tetActive = false;
-      if (typeof setTetFastDrop === "function") setTetFastDrop(false);
-      stopTetrisIntervals();
-    }
-
     document.querySelectorAll(".tabs button").forEach((btn) => {
       btn.addEventListener("click", () => {
-        stopAllGames();
         document.querySelectorAll(".tabs button").forEach((b) => b.classList.remove("active"));
         document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
         btn.classList.add("active");
@@ -368,21 +353,7 @@
     let dropsSinceGood = 0;
     let dropsLastGoodSpawnMs = 0;
     let dropsRushMul = 1;
-    let dropsFreeStartScore = 0;
-    let dropsKeyDir = 0;
-    let dropsRafId = null;
     const DROPS_MAX_ON_SCREEN = 4;
-
-    document.addEventListener("keydown", (e) => {
-      if (activeTab !== "drops" || !dropsActive) return;
-      if (e.key === "ArrowLeft") { e.preventDefault(); dropsKeyDir = -1; }
-      else if (e.key === "ArrowRight") { e.preventDefault(); dropsKeyDir = 1; }
-    });
-    document.addEventListener("keyup", (e) => {
-      if ((e.key === "ArrowLeft" && dropsKeyDir === -1) || (e.key === "ArrowRight" && dropsKeyDir === 1)) {
-        dropsKeyDir = 0;
-      }
-    });
     const DROPS_SPAWN_GAP_MS = 950;
 
     function heartsLine() {
@@ -463,17 +434,10 @@
       return pool[Math.floor(Math.random() * pool.length)];
     }
 
-    function getDropsTierMul() {
-      if (!dropsFree) return 1;
-      const bonus = Math.max(0, dropsHud - dropsFreeStartScore);
-      return Math.pow(2, Math.floor(bonus / 10));
-    }
-
     function trySpawnDrop() {
       const now = performance.now();
-      const tierMul = getDropsTierMul();
       if (drops.length >= DROPS_MAX_ON_SCREEN) return;
-      if (now - dropsLastSpawn < DROPS_SPAWN_GAP_MS / tierMul) return;
+      if (now - dropsLastSpawn < DROPS_SPAWN_GAP_MS / dropsRushMul) return;
       if (drops.some((d) => d.y < 130)) return;
       const rNew = pickDropRadius();
       let x = 24 + Math.random() * (dCanvas.width - 48);
@@ -488,7 +452,7 @@
         x,
         y: -18,
         r: rNew,
-        vy: (0.75 + Math.random() * 0.55) * SPEED * tierMul,
+        vy: (0.75 + Math.random() * 0.55) * SPEED * dropsRushMul,
         key,
         good: key === colorKey,
         missHandled: false,
@@ -498,9 +462,6 @@
 
     function dropsLoop() {
       if (!dropsActive) return;
-      if (dropsKeyDir !== 0) {
-        catcherX = Math.max(BOWL_HALF_W + 6, Math.min(dCanvas.width - BOWL_HALF_W - 6, catcherX + dropsKeyDir * 7));
-      }
       trySpawnDrop();
       dCtx.clearRect(0, 0, dCanvas.width, dCanvas.height);
       dCtx.fillStyle = wave + "18";
@@ -569,20 +530,16 @@
         dCtx.fillStyle = "#ffe566cc";
         dCtx.fillText("сек", dCanvas.width / 2, 52);
       }
-      dropsRafId = requestAnimationFrame(dropsLoop);
+      requestAnimationFrame(dropsLoop);
     }
 
     let dropsTimer = null;
     function startDrops() {
-      if (dropsTimer) { clearInterval(dropsTimer); dropsTimer = null; }
-      if (dropsRafId) { cancelAnimationFrame(dropsRafId); dropsRafId = null; }
       waveScore = 0; dropsHud = 0; hearts = 3; dropsTime = 45; drops = []; dropsFree = false; dropsActive = true;
       dropsLastSpawn = 0;
       dropsSinceGood = 0;
       dropsLastGoodSpawnMs = 0;
       dropsRushMul = 1;
-      dropsFreeStartScore = 0;
-      dropsKeyDir = 0;
       dropsScoreEl.textContent = dropsTime + " сек";
       function moveCatcher(clientX) {
         const r = dCanvas.getBoundingClientRect();
@@ -601,33 +558,34 @@
       trySpawnDrop();
 
       dropsTimer = setInterval(() => {
-        if (!dropsActive || dropsFree) return;
+        if (dropsFree) return;
         dropsTime -= 1;
         dropsScoreEl.textContent = Math.max(0, dropsTime) + " сек · Поймано: " + dropsHud;
         if (dropsTime <= 0) dropsMilestone();
       }, 1000);
-      dropsRafId = requestAnimationFrame(dropsLoop);
+      requestAnimationFrame(dropsLoop);
     }
 
     function dropsMilestone() {
-      if (dropsTimer) { clearInterval(dropsTimer); dropsTimer = null; }
-      if (dropsRafId) { cancelAnimationFrame(dropsRafId); dropsRafId = null; }
+      clearInterval(dropsTimer);
       dropsActive = false;
       openChoice(
         "✨ Цвет дня успешно пойман! Ты умничка! Можешь завершить или продолжить игру (счёт сохранится).",
         () => closeFinal("drops", Math.max(dropsHud, waveScore), "🌿 ИИва: отличная охота! Глаза отдохнули.", "Твой лучший результат"),
         () => {
           dropsFree = true;
-          dropsFreeStartScore = dropsHud;
           dropsActive = true;
+          dropsRushMul = 1.32;
           hearts = 3;
           drops = [];
           dropsLastSpawn = 0;
           dropsScoreEl.textContent = "Счёт: " + dropsHud + " · " + heartsLine();
-          dropsRafId = requestAnimationFrame(dropsLoop);
+          requestAnimationFrame(dropsLoop);
         },
       );
     }
+
+
 
     function endDropsFinal() {
       dropsActive = false;
@@ -773,7 +731,6 @@
 
     let bTimer = null;
     function startBubbles() {
-      if (bTimer) { clearInterval(bTimer); bTimer = null; }
       bubbles = []; bHud = 0; bHearts = BUBBLE_HEARTS_MAX; bTime = 45; bActive = true; bFree = false; bLastSpawn = 0;
       bScore.textContent = bTime + " сек";
       bCanvas.onpointerdown = (e) => {
@@ -1043,21 +1000,9 @@
       if (tetClockIv) { clearInterval(tetClockIv); tetClockIv = null; }
     }
 
-    let tetFastDrop = false;
-
     function tetFallIntervalMs() {
       const tier = Math.floor(lines / 10);
-      const base = Math.max(70, Math.round((620 / SPEED) * Math.pow(0.75, tier)));
-      return tetFastDrop ? Math.max(45, Math.round(base / 5)) : base;
-    }
-
-    function setTetFastDrop(active) {
-      if (tetFastDrop === active) return;
-      tetFastDrop = active;
-      if (active && tetActive && piece) {
-        tetTick();
-      }
-      restartTetFallTimer();
+      return Math.max(70, Math.round((620 / SPEED) * Math.pow(0.75, tier)));
     }
 
     function restartTetFallTimer() {
@@ -1107,54 +1052,28 @@
       closeFinal("tetris", lines, "✨ Сияние поля — отличная перезагрузка ума!", "Личный рекорд перезагрузки");
     }
 
-    function handleTetAction(a) {
-      if (!tetActive || !piece) return;
-      if (a === "left" && !collide(piece, -1, 0)) piece.x--;
-      if (a === "right" && !collide(piece, 1, 0)) piece.x++;
-      if (a === "rotate") {
-        const m = piece.shape;
-        piece.shape = m[0].map((_, i) => m.map((r) => r[i]).reverse());
-        if (collide(piece, 0, 0)) piece.shape = m;
-      }
-      if (a === "finish") {
-        setTetFastDrop(false);
-        endTetrisFinal();
-        return;
-      }
-      drawTetris();
-    }
-
     document.querySelectorAll(".tetris-controls button").forEach((btn) => {
-      const a = btn.dataset.act;
-      if (a === "down") {
-        const startFast = (e) => {
-          e.preventDefault();
-          if (!tetActive || !piece) return;
-          setTetFastDrop(true);
+      btn.addEventListener("click", () => {
+        if (!tetActive || !piece) return;
+        const a = btn.dataset.act;
+        if (a === "left" && !collide(piece, -1, 0)) piece.x--;
+        if (a === "right" && !collide(piece, 1, 0)) piece.x++;
+        if (a === "rotate") {
+          const m = piece.shape;
+          piece.shape = m[0].map((_, i) => m.map((r) => r[i]).reverse());
+          if (collide(piece, 0, 0)) piece.shape = m;
+        }
+        if (a === "down") {
+          while (!collide(piece, 0, 1)) piece.y++;
+          lockTetPiece();
           haptic();
-        };
-        const stopFast = () => setTetFastDrop(false);
-        btn.addEventListener("pointerdown", startFast);
-        btn.addEventListener("touchstart", startFast, { passive: false });
-        ["pointerup", "pointerleave", "pointercancel", "touchend", "touchcancel"].forEach((ev) => {
-          btn.addEventListener(ev, stopFast);
-        });
-        window.addEventListener("pointerup", stopFast);
-        return;
-      }
-      btn.addEventListener("click", () => handleTetAction(a));
-    });
-
-    document.addEventListener("keydown", (e) => {
-      if (activeTab !== "tetris" || !tetActive || !piece) return;
-      if (e.key === "ArrowLeft") { e.preventDefault(); handleTetAction("left"); }
-      else if (e.key === "ArrowRight") { e.preventDefault(); handleTetAction("right"); }
-      else if (e.key === "ArrowUp" || e.key === " ") { e.preventDefault(); handleTetAction("rotate"); }
-      else if (e.key === "ArrowDown") { e.preventDefault(); setTetFastDrop(true); }
-    });
-
-    document.addEventListener("keyup", (e) => {
-      if (e.key === "ArrowDown") setTetFastDrop(false);
+        }
+        if (a === "finish") {
+          endTetrisFinal();
+          return;
+        }
+        drawTetris();
+      });
     });
 
   </script>
