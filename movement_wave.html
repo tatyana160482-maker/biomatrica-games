@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Волна движения</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --wave: #2ecc71;
+      --wave-deep: #1a7a4a;
+      --wave-glow: rgba(46, 204, 113, 0.45);
+      --crest: #ffe566;
+      --fill: 14%;
+      --bg: var(--tg-theme-bg-color, #0d1117);
+      --text: var(--tg-theme-text-color, #f0f3f6);
+      --hint: var(--tg-theme-hint-color, #9aa4b2);
+      --btn: var(--tg-theme-button-color, #2ecc71);
+      --btn-text: var(--tg-theme-button-text-color, #fff);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px 0 22px;
+    }
+    .topbar {
+      width: 100%; max-width: 420px;
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 4px; min-height: 40px;
+      padding: 0 14px;
+    }
+    .topbar-right { display: flex; align-items: center; gap: 4px; }
+    .icon-btn.voice-kind {
+      font-size: 1.05rem;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid #ffffff22;
+      background: #ffffff0a;
+    }
+    .icon-btn.voice-kind span {
+      font-size: 0.68rem;
+      display: block;
+      margin-top: 1px;
+      color: var(--hint);
+      letter-spacing: 0.02em;
+    }
+    .icon-btn {
+      border: none; background: transparent;
+      font-size: 1.22rem; cursor: pointer;
+      padding: 6px 8px; border-radius: 10px;
+      opacity: 0.92;
+    }
+    .icon-btn.off { opacity: 0.38; }
+    .icon-btn:active { transform: scale(0.96); }
+    h1 { font-size: 1.05rem; margin: 0 0 2px; text-align: center; font-weight: 700; padding: 0 14px; }
+    .ex-title {
+      font-size: 0.88rem;
+      text-align: center;
+      margin: 0 12px 6px;
+      max-width: 360px;
+      color: var(--wave);
+      text-shadow: 0 0 18px var(--wave-glow);
+      line-height: 1.35;
+      font-weight: 600;
+    }
+    .sub { font-size: 0.78rem; color: var(--hint); text-align: center; margin-bottom: 8px; min-height: 1.6em; padding: 0 14px; }
+    .controls {
+      display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; justify-content: center;
+      padding: 0 14px;
+    }
+    .ctrl {
+      border: 1px solid #ffffff22;
+      background: #ffffff08;
+      color: var(--text);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .ctrl.on { border-color: var(--wave); color: var(--wave); }
+
+    /* —— Океан / волна лимфы —— */
+    .ocean {
+      position: relative;
+      width: 100%;
+      max-width: 420px;
+      height: min(48vh, 280px);
+      min-height: 220px;
+      margin: 0 auto;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      border-radius: 0 0 20px 20px;
+      overflow: hidden;
+      box-shadow: 0 12px 40px #0006, inset 0 1px 0 #ffffff14;
+    }
+    .ocean.manual-hint { outline: 2px dashed #ffffff40; outline-offset: -2px; }
+    .ocean-sky {
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg, #0a0f1a 0%, #121a2a 38%, transparent 72%);
+      pointer-events: none;
+    }
+    .ocean-sky::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 80% 50% at 50% 20%, var(--wave-glow), transparent 70%);
+      opacity: 0.55;
+      transition: opacity 0.85s ease;
+    }
+    .ocean.phase-rise .ocean-sky::after { opacity: 0.95; }
+    .ocean.phase-fall .ocean-sky::after { opacity: 0.4; }
+
+    .vessel {
+      position: absolute; inset: 0;
+      pointer-events: none;
+    }
+    .vessel-fill {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: var(--fill);
+      background: linear-gradient(
+        0deg,
+        var(--wave-deep) 0%,
+        var(--wave) 42%,
+        transparent 100%
+      );
+      transition: height 0.75s ease-out;
+      opacity: 0.88;
+    }
+    .vessel-glow {
+      position: absolute;
+      left: 0; right: 0;
+      bottom: calc(var(--fill) - 2px);
+      height: 3px;
+      background: linear-gradient(90deg, transparent, var(--crest), var(--wave), var(--crest), transparent);
+      box-shadow: 0 0 18px var(--crest), 0 0 32px var(--wave-glow);
+      transition: bottom 0.75s ease-out;
+      opacity: 0.85;
+    }
+  .vessel-mark {
+      position: absolute; right: 10px; top: 12px;
+      font-size: 0.72rem; color: var(--hint);
+      letter-spacing: 0.04em;
+    }
+
+    .wave-stack {
+      position: absolute;
+      left: -15%; right: -15%;
+      bottom: calc(var(--fill) - 18%);
+      height: 52%;
+      transform: translateY(8%) scaleY(0.94);
+      transition: transform 0.9s cubic-bezier(0.37, 0, 0.2, 1), bottom 0.75s ease-out;
+      pointer-events: none;
+    }
+    .ocean.phase-rise .wave-stack {
+      transform: translateY(-14%) scaleY(1.1);
+    }
+    .ocean.phase-fall .wave-stack {
+      transform: translateY(10%) scaleY(0.88);
+    }
+    .ocean.idle .wave-stack {
+      animation: idleSurf 4.5s ease-in-out infinite;
+    }
+    @keyframes idleSurf {
+      0%, 100% { transform: translateY(6%) scaleY(0.96); }
+      50% { transform: translateY(-4%) scaleY(1.02); }
+    }
+    body.paused .wave-stack { animation-play-state: paused !important; }
+
+    .waves-svg {
+      width: 100%; height: 100%;
+      display: block;
+    }
+    .w-back { fill: var(--wave-deep); opacity: 0.5; }
+    .w-mid { fill: var(--wave); opacity: 0.55; }
+    .w-front { fill: url(#waveFrontGrad); }
+    .w-crest { fill: url(#crestGrad); opacity: 0.9; }
+
+    .phase-label {
+      position: absolute;
+      left: 0; right: 0;
+      top: 28%;
+      z-index: 5;
+      text-align: center;
+      padding: 0 16px;
+      font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+      font-style: italic;
+      font-weight: 600;
+      font-size: clamp(1rem, 4.8vw, 1.35rem);
+      line-height: 1.25;
+      color: #fff;
+      text-shadow: 0 2px 14px #000c, 0 0 24px var(--wave-glow);
+      pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.6s ease;
+    }
+    .ocean.phase-rise .phase-label { transform: translateY(-4px); }
+    .ocean.phase-fall .phase-label { transform: translateY(6px); opacity: 0.92; }
+    body.idle .phase-label { opacity: 0.45; }
+
+    .count { font-size: 0.85rem; color: var(--hint); margin-top: 10px; padding: 0 14px; text-align: center; }
+
+    .overlay {
+      position: fixed; inset: 0; background: #000a;
+      display: flex; align-items: center; justify-content: center; padding: 18px; z-index: 40;
+    }
+    .overlay.hidden { display: none; }
+    .card {
+      background: var(--bg); border-radius: 18px; padding: 20px 16px;
+      max-width: 340px; text-align: center; line-height: 1.45;
+    }
+    .card .preview {
+      width: 100%; height: 56px; margin: 0 auto 12px; border-radius: 12px;
+      overflow: hidden;
+      background: linear-gradient(180deg, #121a2a, var(--wave-deep));
+      position: relative;
+    }
+    .card .preview::after {
+      content: "";
+      position: absolute; left: -20%; right: -20%; bottom: -8px; height: 28px;
+      background: var(--wave);
+      border-radius: 50% 50% 0 0;
+      opacity: 0.85;
+      box-shadow: 0 -4px 12px var(--crest);
+    }
+    .card button {
+      display: block; width: 100%; border: none; border-radius: 12px;
+      padding: 12px; margin-top: 8px; font-weight: 600; cursor: pointer;
+    }
+    .card .primary { background: var(--btn); color: var(--btn-text); }
+  </style>
+</head>
+<body class="idle">
+  <div class="overlay" id="start-overlay">
+    <div class="card">
+      <div class="preview"></div>
+      <p id="start-text"></p>
+      <button type="button" class="primary" id="btn-start">🌊 Начать вместе</button>
+    </div>
+  </div>
+  <div class="overlay hidden" id="done-overlay">
+    <div class="card">
+      <p id="done-text"></p>
+      <button type="button" class="primary" id="btn-close">✅ Вернуться в бот</button>
+    </div>
+  </div>
+
+  <div class="topbar">
+    <button type="button" class="icon-btn voice-kind" id="voice-kind-btn" aria-label="Выбор голоса" title="Мягкий женский или мужской голос">
+      <span id="voice-kind-label">👩 Она</span>
+    </button>
+    <div class="topbar-right">
+      <button type="button" class="icon-btn" id="voice-btn" aria-label="Голосовой отсчёт вкл/выкл" title="Голосовой отсчёт">🗣️</button>
+      <button type="button" class="icon-btn" id="tone-btn" aria-label="Звук волны" title="Нота дня">🎵</button>
+    </div>
+  </div>
+  <h1>🌊 Волна движения</h1>
+  <p class="ex-title" id="ex-title" hidden></p>
+  <p class="sub" id="sub"></p>
+  <div class="controls">
+    <button type="button" class="ctrl" id="btn-pause" hidden>⏸ Пауза</button>
+    <button type="button" class="ctrl" id="btn-manual" hidden>👆 Свой темп · волна</button>
+  </div>
+
+  <div class="ocean idle" id="ocean" role="button" tabindex="0" aria-label="Волна движения">
+    <div class="ocean-sky"></div>
+    <div class="vessel">
+      <div class="vessel-fill"></div>
+      <div class="vessel-glow"></div>
+      <span class="vessel-mark" id="vessel-mark">энергия</span>
+    </div>
+    <div class="wave-stack" id="wave-stack">
+      <svg class="waves-svg" viewBox="0 0 800 200" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="waveFrontGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="var(--wave)" stop-opacity="0.95"/>
+            <stop offset="100%" stop-color="var(--wave-deep)" stop-opacity="1"/>
+          </linearGradient>
+          <linearGradient id="crestGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="transparent"/>
+            <stop offset="35%" stop-color="var(--crest)" stop-opacity="0.95"/>
+            <stop offset="55%" stop-color="#fff8" stop-opacity="0.7"/>
+            <stop offset="100%" stop-color="transparent"/>
+          </linearGradient>
+        </defs>
+        <path class="w-back" d="M0,120 C120,80 220,150 340,110 S520,70 680,115 S760,95 800,105 L800,200 L0,200 Z"/>
+        <path class="w-mid" d="M0,135 C90,95 200,165 310,125 S500,85 620,130 S740,100 800,118 L800,200 L0,200 Z"/>
+        <path class="w-front" d="M0,145 C100,105 210,175 330,135 S510,95 650,140 S760,115 800,128 L800,200 L0,200 Z"/>
+        <path class="w-crest" d="M0,148 C130,118 250,138 400,122 S580,108 800,125 L800,138 L0,138 Z"/>
+      </svg>
+    </div>
+    <p class="phase-label" id="caption">Приготовься к приливу</p>
+  </div>
+  <p class="count" id="counter"></p>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const params = new URLSearchParams(location.search);
+    const scene = (params.get("scene") || "move").slice(0, 24);
+    const mode = (params.get("mode") || "reps").toLowerCase();
+    const maxReps = Math.max(1, Math.min(99, parseInt(params.get("reps") || "8", 10) || 8));
+    const totalSec = Math.max(5, Math.min(600, parseInt(params.get("seconds") || "30", 10) || 30));
+    const pulse = Math.max(2, Math.min(12, parseInt(params.get("pulse") || "4", 10) || 4));
+    const day = parseInt(params.get("day") || "0", 10) || 0;
+    const slot = parseInt(params.get("slot") || "0", 10) || 0;
+    const setNo = parseInt(params.get("set") || "1", 10) || 1;
+    const noteName = (params.get("note") || "Фа").trim();
+    const waveLabel = (params.get("wave") || "Зелёный").trim();
+    const exTitleRaw = (params.get("title") || "").trim();
+    let hz = parseFloat((params.get("hz") || "196").replace(",", "."));
+    if (!hz || hz < 80) hz = 196;
+
+    const colors = {
+      green: "#00A86B", blue: "#0F52BA", violet: "#6F2DA8", red: "#E0115F",
+      yellow: "#FFD700", orange: "#FF7F00", diamond: "#B9F2FF"
+    };
+    const softColors = { soft1: "#7FD8BE", soft2: "#89CFF0", soft3: "#F8FAFC" };
+    const soft = parseInt(params.get("soft") || "0", 10) || 0;
+    const slug = (params.get("color") || "green").toLowerCase();
+    const wave = soft >= 1 && soft <= 3 ? (softColors["soft" + soft] || softColors.soft1) : (colors[slug] || colors.green);
+    function darkenHex(hex, k) {
+      const h = hex.replace("#", "");
+      if (h.length !== 6) return hex;
+      const p = (i) => Math.max(0, Math.min(255, Math.round(parseInt(h.slice(i, i + 2), 16) * k)));
+      return "#" + [0, 2, 4].map((i) => p(i).toString(16).padStart(2, "0")).join("");
+    }
+    document.documentElement.style.setProperty("--wave", wave);
+    document.documentElement.style.setProperty("--wave-deep", darkenHex(wave, 0.52));
+    document.documentElement.style.setProperty("--wave-glow", wave + "88");
+
+    const ORDINAL = ["", "Один", "Два", "Три", "Четыре", "Пять", "Шесть", "Семь", "Восемь", "Девять", "Десять"];
+
+    const inhaleMs = Math.round(2200 + pulse * 120);
+    const exhaleMs = Math.round(2800 + pulse * 140);
+
+    const ocean = document.getElementById("ocean");
+    const cap = document.getElementById("caption");
+    const vesselMark = document.getElementById("vessel-mark");
+    const counterEl = document.getElementById("counter");
+    const subEl = document.getElementById("sub");
+    const btnPause = document.getElementById("btn-pause");
+    const btnManual = document.getElementById("btn-manual");
+
+    let toneOn = true, voiceOn = false, running = false, paused = false, manualMode = false;
+    let voiceGender = localStorage.getItem("mx_move_voice_gender") || "female";
+    if (voiceGender !== "male" && voiceGender !== "female") voiceGender = "female";
+    let audioCtx = null, master = null, drone = null;
+    let rep = 0, elapsed = 0, tickTimer = null, phaseTimer = null;
+    const ruVoicePick = { female: null, male: null, loaded: false };
+
+    function normName(v) {
+      return String((v && v.name) || "").toLowerCase();
+    }
+
+    function voiceIsFemale(v) {
+      const n = normName(v);
+      return /milena|irina|anna|oksana|katya|elena|yelena|dariya|natalia|tatyana|жен|female|woman|svetlana|alena/.test(n);
+    }
+
+    function voiceIsMale(v) {
+      const n = normName(v);
+      return /pavel|dmitri|dmitry|yuri|alexei|alexander|nikolai|муж|male|man|boris|ivan/.test(n);
+    }
+
+    function voiceQualityScore(v) {
+      const n = normName(v);
+      let s = 0;
+      if (/google|microsoft|apple|natural|premium|neural|enhanced|siri/.test(n)) s += 12;
+      if (v.localService) s += 3;
+      if (/ru/.test(String(v.lang || "").toLowerCase())) s += 2;
+      if (/compact|eloquence/.test(n)) s -= 4;
+      return s;
+    }
+
+    function refreshRuVoices() {
+      if (!window.speechSynthesis) return;
+      const all = speechSynthesis.getVoices() || [];
+      const ru = all.filter((v) => /^ru/i.test(String(v.lang || "")));
+      if (!ru.length) return;
+      function best(wantFemale) {
+        return ru
+          .map((v) => {
+            let s = voiceQualityScore(v);
+            if (wantFemale) {
+              if (voiceIsFemale(v)) s += 25;
+              if (voiceIsMale(v)) s -= 20;
+            } else {
+              if (voiceIsMale(v)) s += 25;
+              if (voiceIsFemale(v)) s -= 12;
+            }
+            return { v, s };
+          })
+          .sort((a, b) => b.s - a.s)[0].v;
+      }
+      ruVoicePick.female = best(true);
+      ruVoicePick.male = best(false);
+      ruVoicePick.loaded = true;
+    }
+
+    if (window.speechSynthesis) {
+      refreshRuVoices();
+      speechSynthesis.onvoiceschanged = refreshRuVoices;
+    }
+
+    function activeVoice() {
+      refreshRuVoices();
+      return voiceGender === "male" ? ruVoicePick.male : ruVoicePick.female;
+    }
+
+    function updateVoiceKindButton() {
+      const label = document.getElementById("voice-kind-label");
+      if (!label) return;
+      label.textContent = voiceGender === "male" ? "👨 Он" : "👩 Она";
+    }
+    updateVoiceKindButton();
+
+    if (exTitleRaw) {
+      const el = document.getElementById("ex-title");
+      el.textContent = exTitleRaw;
+      el.hidden = false;
+    }
+
+    function hapticLight() {
+      try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred("light"); } catch (e) {}
+    }
+    function hapticMedium() {
+      try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred("medium"); } catch (e) {}
+    }
+    function hapticSuccess() {
+      try { tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
+    }
+
+    function ensureAudio() {
+      if (audioCtx) return;
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      master = audioCtx.createGain();
+      master.gain.value = toneOn ? 0.22 : 0;
+      master.connect(audioCtx.destination);
+    }
+
+    function playBowl(brightness) {
+      if (!audioCtx || !toneOn) return;
+      const t = audioCtx.currentTime;
+      const br = Math.max(0.35, Math.min(1.2, brightness || 1));
+      [[hz, 1], [hz * 2.01, 0.38], [hz * 3.02, 0.16], [hz * 4.08, 0.07]].forEach(([f, w]) => {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(f, t);
+        const peak = 0.09 * w * br;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + 0.18);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 2.1);
+        o.connect(g); g.connect(master);
+        o.start(t); o.stop(t + 2.15);
+      });
+    }
+
+    function startDrone() {
+      if (!audioCtx || !toneOn || drone) return;
+      const t = audioCtx.currentTime;
+      const o1 = audioCtx.createOscillator();
+      const o2 = audioCtx.createOscillator();
+      const filt = audioCtx.createBiquadFilter();
+      const g = audioCtx.createGain();
+      o1.type = "sine"; o2.type = "triangle";
+      o1.frequency.value = hz; o2.frequency.value = hz * 1.5;
+      filt.type = "lowpass"; filt.frequency.value = 900;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.06, t + 0.8);
+      o1.connect(filt); o2.connect(filt); filt.connect(g); g.connect(master);
+      o1.start(); o2.start();
+      drone = { o1, o2, g, filt };
+    }
+
+    function stopDrone() {
+      if (!drone || !audioCtx) return;
+      const nodes = drone;
+      drone = null;
+      const t = audioCtx.currentTime;
+      try {
+        nodes.g.gain.cancelScheduledValues(t);
+        nodes.g.gain.setValueAtTime(nodes.g.gain.value, t);
+        nodes.g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+        nodes.o1.stop(t + 0.55); nodes.o2.stop(t + 0.55);
+      } catch (e) {}
+    }
+
+    const wait = (ms) => new Promise((r) => {
+      let left = ms;
+      const step = 80;
+      phaseTimer = setInterval(() => {
+        if (!running) { clearInterval(phaseTimer); phaseTimer = null; r(); return; }
+        if (paused) return;
+        left -= step;
+        if (left <= 0) { clearInterval(phaseTimer); phaseTimer = null; r(); }
+      }, step);
+    });
+
+    function setFillProgress(p) {
+      const pct = 12 + Math.min(1, Math.max(0, p)) * 78;
+      document.documentElement.style.setProperty("--fill", pct.toFixed(1) + "%");
+      if (mode === "reps") {
+        vesselMark.textContent = "лимфа " + Math.round(p * maxReps) + " / " + maxReps;
+      } else {
+        vesselMark.textContent = "тишина " + Math.round(p * 100) + "%";
+      }
+    }
+
+    function setWavePhase(rise) {
+      ocean.classList.remove("phase-rise", "phase-fall");
+      ocean.classList.add(rise ? "phase-rise" : "phase-fall");
+    }
+
+    function say(text, force) {
+      if (!force && !voiceOn) return;
+      if (!window.speechSynthesis) return;
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "ru-RU";
+      const voice = activeVoice();
+      if (voice) u.voice = voice;
+      u.rate = voiceGender === "male" ? 0.8 : 0.84;
+      u.pitch = voiceGender === "male" ? 0.9 : 1.04;
+      u.volume = 0.92;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+    }
+
+    function previewVoice() {
+      say("Один… плавный возврат", true);
+    }
+
+    function repOrdinal(n) {
+      return ORDINAL[n] || String(n);
+    }
+
+    function updateRepFill() {
+      setFillProgress(rep / maxReps);
+    }
+
+    function updateTimerFill() {
+      setFillProgress(elapsed / totalSec);
+    }
+
+    function onPhase(label, rise) {
+      cap.textContent = label;
+      setWavePhase(rise);
+      if (rise) hapticMedium(); else hapticLight();
+      playBowl(rise ? 1 : 0.65);
+    }
+
+    function manualTapRep() {
+      if (!running || !manualMode || paused || rep >= maxReps) return;
+      ensureAudio();
+      if (!drone) startDrone();
+      onPhase("Движение", true);
+      if (voiceOn) say(repOrdinal(rep + 1) + "… движение");
+      setTimeout(() => {
+        if (!running) return;
+        rep += 1;
+        counterEl.textContent = "Повтор " + rep + " из " + maxReps;
+        updateRepFill();
+        onPhase("Возврат", false);
+        if (voiceOn) say(repOrdinal(rep) + "… плавный возврат");
+        if (rep >= maxReps) {
+          hapticSuccess();
+          finishSession(rep);
+        }
+      }, 480);
+    }
+
+    function startText() {
+      const titleBit = exTitleRaw ? "<b>" + exTitleRaw + "</b><br><br>" : "";
+      const modeLine = mode === "reps"
+        ? "Сделаем <b>" + maxReps + "</b> повторений: прилив на движение, отлив на возврат — в ноте <b>" + noteName + "</b>."
+        : "Плавный таймер <b>" + totalSec + "</b> сек — волна наполняет экран, как тихий прилив.";
+      document.getElementById("start-text").innerHTML =
+        titleBit + "Волна дня — <b>" + waveLabel + "</b> · нота " + noteName + ".<br><br>" + modeLine;
+      subEl.textContent = mode === "reps"
+        ? "Слева 👩/👨 — голос · 🗣️ отсчёт · 🎵 нота дня"
+        : "Слева выбери голос, справа 🗣️ — отсчёт без экрана";
+    }
+    startText();
+
+    async function repsLoop() {
+      document.body.classList.remove("idle");
+      ocean.classList.remove("idle");
+      rep = 0;
+      updateRepFill();
+      startDrone();
+      onPhase("Движение", true);
+      if (voiceOn) say("Начинаем… " + repOrdinal(1) + "… движение");
+      while (running && rep < maxReps && !manualMode) {
+        await wait(inhaleMs);
+        if (!running || paused) continue;
+        onPhase("Возврат", false);
+        if (voiceOn) say(repOrdinal(rep + 1) + "… плавный возврат");
+        await wait(exhaleMs);
+        if (!running) break;
+        rep += 1;
+        counterEl.textContent = "Повтор " + rep + " из " + maxReps;
+        updateRepFill();
+        hapticLight();
+        if (rep >= maxReps) break;
+        onPhase("Движение", true);
+        if (voiceOn) say(repOrdinal(rep + 1) + "… движение");
+      }
+      if (running && rep >= maxReps) finishSession(rep);
+    }
+
+    function timerLoop() {
+      document.body.classList.remove("idle");
+      ocean.classList.remove("idle");
+      elapsed = 0;
+      cap.textContent = "Держим волну";
+      setWavePhase(true);
+      startDrone();
+      playBowl(1);
+      if (tickTimer) clearInterval(tickTimer);
+      tickTimer = setInterval(() => {
+        if (!running || paused) return;
+        elapsed += 1;
+        counterEl.textContent = elapsed + " / " + totalSec + " сек";
+        updateTimerFill();
+        if (elapsed % 4 === 0) playBowl(0.85);
+        else if (elapsed % 2 === 0) playBowl(0.45);
+        if (elapsed % 3 === 0) {
+          setWavePhase(elapsed % 6 < 3);
+        }
+        if (voiceOn) {
+          const left = totalSec - elapsed;
+          if (left <= 5 && left > 0) say(String(left));
+          if (left === 0) say("Готово");
+        }
+        if (elapsed >= totalSec) {
+          clearInterval(tickTimer);
+          hapticSuccess();
+          finishSession(totalSec);
+        }
+      }, 1000);
+    }
+
+    function finishSession(score) {
+      running = false;
+      paused = false;
+      document.body.classList.remove("paused");
+      if (tickTimer) clearInterval(tickTimer);
+      if (phaseTimer) clearInterval(phaseTimer);
+      stopDrone();
+      setFillProgress(1);
+      ocean.classList.add("phase-rise");
+      document.getElementById("done-text").textContent =
+        mode === "reps"
+          ? "🌊 Все " + score + " повторений — волна лимфы прошла через тело мягко и ровно."
+          : "🌊 Время выдержано — прилив завершён, можно вернуться в бот.";
+      document.getElementById("done-overlay").classList.remove("hidden");
+      if (tg && tg.sendData) {
+        tg.sendData(JSON.stringify({
+          app: "movement_wave", done: true, final: true,
+          scene, mode, score, day, slot, set: setNo,
+        }));
+      }
+    }
+
+    function showSessionControls() {
+      btnPause.hidden = false;
+      if (mode === "reps") btnManual.hidden = false;
+    }
+
+    document.getElementById("btn-start").onclick = () => {
+      document.getElementById("start-overlay").classList.add("hidden");
+      ensureAudio();
+      running = true;
+      showSessionControls();
+      if (manualMode && mode === "reps") {
+        document.body.classList.remove("idle");
+        ocean.classList.remove("idle");
+        rep = 0;
+        updateRepFill();
+        startDrone();
+        cap.textContent = "Коснись волны";
+        counterEl.textContent = "Тап по экрану волны — один повтор";
+        ocean.classList.add("manual-hint");
+        return;
+      }
+      if (mode === "reps") repsLoop();
+      else timerLoop();
+    };
+
+    document.getElementById("btn-close").onclick = () => { if (tg && tg.close) tg.close(); };
+
+    document.getElementById("tone-btn").onclick = () => {
+      toneOn = !toneOn;
+      document.getElementById("tone-btn").classList.toggle("off", !toneOn);
+      if (master) master.gain.value = toneOn ? 0.22 : 0;
+      if (!toneOn) stopDrone();
+      else if (running) startDrone();
+    };
+
+    document.getElementById("voice-kind-btn").onclick = () => {
+      voiceGender = voiceGender === "female" ? "male" : "female";
+      localStorage.setItem("mx_move_voice_gender", voiceGender);
+      updateVoiceKindButton();
+      hapticLight();
+      previewVoice();
+    };
+
+    document.getElementById("voice-btn").onclick = () => {
+      voiceOn = !voiceOn;
+      document.getElementById("voice-btn").classList.toggle("off", !voiceOn);
+      if (voiceOn) say("Голосовой отсчёт включён", true);
+    };
+
+    btnPause.onclick = () => {
+      if (!running) return;
+      paused = !paused;
+      document.body.classList.toggle("paused", paused);
+      btnPause.textContent = paused ? "▶️ Продолжить" : "⏸ Пауза";
+      btnPause.classList.toggle("on", paused);
+      if (paused) hapticLight();
+    };
+
+    btnManual.onclick = () => {
+      if (mode !== "reps") return;
+      manualMode = !manualMode;
+      btnManual.classList.toggle("on", manualMode);
+      ocean.classList.toggle("manual-hint", manualMode);
+      if (manualMode) {
+        subEl.textContent = "Свой темп: тап по волне = один повтор";
+      } else {
+        subEl.textContent = maxReps + " приливов в ритме дня";
+      }
+    };
+
+    ocean.addEventListener("click", () => {
+      if (manualMode) manualTapRep();
+    });
+    ocean.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); manualTapRep(); }
+    });
+
+    btnManual.hidden = mode !== "reps";
+
+    /* лёгкое покачивание слоёв */
+    (function animWaves() {
+      const stack = document.getElementById("wave-stack");
+      let t0 = performance.now();
+      function frame(now) {
+        const t = (now - t0) / 1000;
+        const sway = Math.sin(t * 0.9) * 6;
+        if (!paused && running) {
+          stack.style.marginLeft = sway + "px";
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
