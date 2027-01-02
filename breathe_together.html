@@ -31,7 +31,18 @@
     .mute { border: none; background: transparent; font-size: 1.35rem; cursor: pointer; }
     h1 { font-size: 1.1rem; margin: 0 0 6px; text-align: center; }
     .phase { font-size: 0.9rem; color: var(--hint); min-height: 1.4em; }
-    .cycle { font-size: 0.78rem; color: var(--hint); margin-bottom: 12px; }
+    .cycle { font-size: 0.78rem; color: var(--hint); margin-bottom: 8px; }
+    .exhale-hint {
+      font-size: 0.82rem;
+      color: var(--hint);
+      text-align: center;
+      max-width: 340px;
+      line-height: 1.35;
+      min-height: 2.6em;
+      margin: 4px 8px 10px;
+      padding: 0 6px;
+    }
+    .exhale-hint b { color: var(--text); font-weight: 600; }
     .stage {
       position: relative;
       width: min(78vw, 300px);
@@ -176,6 +187,7 @@
       <span class="orb-caption" id="word" aria-live="polite">Вдох</span>
     </div>
   </div>
+  <p class="exhale-hint" id="exhale-hint" hidden></p>
 
   <script>
     const tg = window.Telegram && window.Telegram.WebApp;
@@ -186,6 +198,7 @@
     const scene = (params.get("scene") || "wakeup").slice(0, 24);
     const after = (params.get("after") || "").slice(0, 24);
     const powerWord = (params.get("word") || "").trim();
+    const exhalePhrase = (params.get("exhale") || "").trim();
     const noteName = (params.get("note") || "Фа").trim();
     const waveLabel = (params.get("wave") || "Зелёный").trim();
     let hz = parseFloat((params.get("hz") || "196").replace(",", "."));
@@ -227,6 +240,7 @@
     const phaseEl = document.getElementById("phase");
     const cycleEl = document.getElementById("cycle");
     const wordEl = document.getElementById("word");
+    const exhaleHintEl = document.getElementById("exhale-hint");
 
     let muted = false, audioCtx = null, master = null, running = false;
     let totalCycles = 0, maxRounds = 1, round = 0, freeMode = false;
@@ -305,9 +319,26 @@
       halo.style.transform = "scale(1.05)";
       phaseEl.textContent = "";
       phaseEl.style.display = "none";
+      showExhaleHint(false);
       breathLabel("Вдох");
       setDrone(1);
     }
+  const HACK_BREATH_SCENES = { hack: 1, hvoz: 1, mcar: 1, selflove: 1, sp_skincare: 1, powerword: 1, complaint: 1 };
+
+    function showExhaleHint(show) {
+      if (!exhalePhrase || !HACK_BREATH_SCENES[scene]) {
+        exhaleHintEl.hidden = true;
+        exhaleHintEl.textContent = "";
+        return;
+      }
+      if (show) {
+        exhaleHintEl.hidden = false;
+        exhaleHintEl.innerHTML = "На выдохе произнеси про себя:<br><b>«" + exhalePhrase.replace(/</g, "") + "»</b>";
+      } else {
+        exhaleHintEl.hidden = true;
+      }
+    }
+
     function exhale() {
       setBreathScale(BREATH_OUT, true);
       halo.style.transform = "scale(0.88)";
@@ -319,6 +350,7 @@
         phaseEl.style.display = "none";
         phaseEl.textContent = "";
       }
+      showExhaleHint(true);
       setDrone(0.15);
     }
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
