@@ -1,4 +1,4 @@
-﻿# Залить webapp на VPS и показать команду для deploy_on_server.sh
+# Залить webapp на VPS и показать команду для deploy_on_server.sh
 # Запуск: правый клик → «Выполнить с PowerShell» или из PowerShell в этой папке.
 
 $Server = "root@109.120.139.15"
