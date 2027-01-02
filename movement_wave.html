@@ -85,20 +85,54 @@
       cursor: pointer;
     }
     .ctrl.on { border-color: var(--wave); color: var(--wave); }
+    .speed-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid #ffffff1c;
+      border-radius: 999px;
+      padding: 4px 8px;
+      font-size: 0.76rem;
+      color: var(--hint);
+    }
+    .speed-step {
+      border: none;
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text);
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      font-size: 1rem;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .speed-step:active { transform: scale(0.92); background: var(--wave); color: #fff; }
+    .speed-bar input[type="range"] {
+      width: 96px;
+      accent-color: var(--wave);
+      cursor: pointer;
+    }
 
-    /* —— Океан / волна лимфы —— */
+    /* —— Океан / волна лимфы на весь экран —— */
     .ocean {
-      position: relative;
+      position: fixed;
+      inset: 0;
       width: 100%;
-      max-width: 420px;
-      height: min(48vh, 280px);
-      min-height: 220px;
-      margin: 0 auto;
+      height: 100vh;
+      margin: 0;
       cursor: pointer;
       -webkit-tap-highlight-color: transparent;
-      border-radius: 0 0 20px 20px;
       overflow: hidden;
-      box-shadow: 0 12px 40px #0006, inset 0 1px 0 #ffffff14;
+      z-index: 1;
+    }
+    .topbar, h1, .ex-title, .sub, .controls, .count {
+      position: relative;
+      z-index: 10;
     }
     .ocean.manual-hint { outline: 2px dashed #ffffff40; outline-offset: -2px; }
     .ocean-sky {
@@ -123,41 +157,81 @@
     }
     .vessel-fill {
       position: absolute;
-      left: 0; right: 0; bottom: 0;
-      height: var(--fill);
-      background: linear-gradient(
-        0deg,
-        var(--wave-deep) 0%,
-        var(--wave) 42%,
-        transparent 100%
-      );
+      left: -30%; right: -30%; bottom: 0;
+      height: calc(var(--fill) + 12%);
+      background: linear-gradient(0deg, var(--wave-deep) 0%, var(--wave) 55%, transparent 100%);
       transition: height 0.75s ease-out;
-      opacity: 0.88;
+      opacity: 0.92;
+      overflow: hidden;
+      mask-image: linear-gradient(0deg, #000 0%, #000 68%, transparent 100%);
+      -webkit-mask-image: linear-gradient(0deg, #000 0%, #000 68%, transparent 100%);
     }
-    .vessel-glow {
+    .vessel-fill::before,
+    .vessel-fill::after {
+      content: "";
       position: absolute;
-      left: 0; right: 0;
-      bottom: calc(var(--fill) - 2px);
-      height: 3px;
-      background: linear-gradient(90deg, transparent, var(--crest), var(--wave), var(--crest), transparent);
-      box-shadow: 0 0 18px var(--crest), 0 0 32px var(--wave-glow);
-      transition: bottom 0.75s ease-out;
-      opacity: 0.85;
+      inset: -25%;
+      mix-blend-mode: screen;
+      pointer-events: none;
     }
-  .vessel-mark {
-      position: absolute; right: 10px; top: 12px;
+    .vessel-fill::before {
+      background:
+        repeating-linear-gradient(
+          104deg,
+          transparent 0%,
+          var(--wave-glow) 10%,
+          rgba(255, 229, 102, 0.36) 18%,
+          rgba(255, 255, 255, 0.26) 24%,
+          transparent 36%
+        );
+      filter: blur(16px);
+      animation: waterFlow1 6.5s ease-in-out infinite alternate;
+    }
+    .vessel-fill::after {
+      background:
+        repeating-linear-gradient(
+          76deg,
+          transparent 0%,
+          rgba(255, 255, 255, 0.22) 12%,
+          var(--wave-glow) 22%,
+          rgba(255, 229, 102, 0.28) 30%,
+          transparent 42%
+        );
+      filter: blur(22px);
+      animation: waterFlow2 8.5s ease-in-out infinite alternate;
+    }
+    @keyframes waterFlow1 {
+      0% { transform: translateX(-16%) skewX(-8deg) scaleY(0.95); filter: blur(16px) brightness(0.95); }
+      50% { transform: translateX(6%) skewX(5deg) scaleY(1.06); filter: blur(14px) brightness(1.25); }
+      100% { transform: translateX(18%) skewX(-4deg) scaleY(0.98); filter: blur(18px) brightness(1.05); }
+    }
+    @keyframes waterFlow2 {
+      0% { transform: translateX(16%) skewX(7deg) scaleY(1.04); opacity: 0.7; }
+      50% { transform: translateX(-6%) skewX(-6deg) scaleY(0.95); opacity: 1; }
+      100% { transform: translateX(-18%) skewX(4deg) scaleY(1.02); opacity: 0.8; }
+    }
+    body.paused .vessel-fill::before,
+    body.paused .vessel-fill::after { animation-play-state: paused !important; }
+    .vessel-glow {
+      display: none;
+    }
+    .vessel-mark {
+      position: absolute; right: 14px; top: 14px;
       font-size: 0.72rem; color: var(--hint);
       letter-spacing: 0.04em;
     }
 
     .wave-stack {
       position: absolute;
-      left: -15%; right: -15%;
-      bottom: calc(var(--fill) - 18%);
-      height: 52%;
+      left: -18%; right: -18%;
+      bottom: calc(var(--fill) - 16%);
+      height: 54%;
       transform: translateY(8%) scaleY(0.94);
       transition: transform 0.9s cubic-bezier(0.37, 0, 0.2, 1), bottom 0.75s ease-out;
       pointer-events: none;
+      filter: blur(4px);
+      mask-image: linear-gradient(0deg, transparent 0%, #000 32%, #000 82%, transparent 100%);
+      -webkit-mask-image: linear-gradient(0deg, transparent 0%, #000 32%, #000 82%, transparent 100%);
     }
     .ocean.phase-rise .wave-stack {
       transform: translateY(-14%) scaleY(1.1);
@@ -178,33 +252,36 @@
       width: 100%; height: 100%;
       display: block;
     }
-    .w-back { fill: var(--wave-deep); opacity: 0.5; }
-    .w-mid { fill: var(--wave); opacity: 0.55; }
-    .w-front { fill: url(#waveFrontGrad); }
-    .w-crest { fill: url(#crestGrad); opacity: 0.9; }
+    .w-back { fill: var(--wave-deep); opacity: 0.5; animation: surfSlide1 8s ease-in-out infinite alternate; }
+    .w-mid { fill: var(--wave); opacity: 0.58; animation: surfSlide2 6.5s ease-in-out infinite alternate; }
+    .w-front { fill: url(#waveFrontGrad); animation: surfSlide1 7s ease-in-out infinite alternate-reverse; }
+    .w-crest { fill: url(#crestGrad); opacity: 0.95; animation: surfSlide2 6.5s ease-in-out infinite alternate; }
+    @keyframes surfSlide1 { 0% { transform: translateX(-11%); } 100% { transform: translateX(11%); } }
+    @keyframes surfSlide2 { 0% { transform: translateX(11%); } 100% { transform: translateX(-11%); } }
+    body.paused .w-back, body.paused .w-mid, body.paused .w-front, body.paused .w-crest { animation-play-state: paused !important; }
 
     .phase-label {
       position: absolute;
       left: 0; right: 0;
-      top: 28%;
+      top: 46%;
       z-index: 5;
       text-align: center;
       padding: 0 16px;
       font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
       font-style: italic;
-      font-weight: 600;
-      font-size: clamp(1rem, 4.8vw, 1.35rem);
+      font-weight: 700;
+      font-size: clamp(1.6rem, 7vw, 2.2rem);
       line-height: 1.25;
-      color: #fff;
-      text-shadow: 0 2px 14px #000c, 0 0 24px var(--wave-glow);
+      color: #ffe566;
+      text-shadow: 0 2px 14px #000d, 0 0 22px rgba(255, 215, 0, 0.85);
       pointer-events: none;
-      transition: opacity 0.35s ease, transform 0.6s ease;
+      transition: opacity 0.6s ease, transform 1.2s cubic-bezier(0.37, 0, 0.2, 1), filter 1.2s ease;
     }
-    .ocean.phase-rise .phase-label { transform: translateY(-4px); }
-    .ocean.phase-fall .phase-label { transform: translateY(6px); opacity: 0.92; }
+    .ocean.phase-rise .phase-label { transform: translateY(-14px) scale(1.08); filter: brightness(1.18); }
+    .ocean.phase-fall .phase-label { transform: translateY(14px) scale(0.92); opacity: 0.82; filter: brightness(0.9); }
     body.idle .phase-label { opacity: 0.45; }
 
-    .count { font-size: 0.85rem; color: var(--hint); margin-top: 10px; padding: 0 14px; text-align: center; }
+    .count { font-size: 1.15rem; font-weight: 700; color: #fff; margin-top: auto; padding: 0 14px 12px; text-align: center; text-shadow: 0 2px 10px #000c; }
 
     .overlay {
       position: fixed; inset: 0; background: #000a;
@@ -251,10 +328,7 @@
     </div>
   </div>
 
-  <div class="topbar">
-    <button type="button" class="icon-btn voice-kind" id="voice-kind-btn" aria-label="Выбор голоса" title="Мягкий женский или мужской голос">
-      <span id="voice-kind-label">👩 Она</span>
-    </button>
+  <div class="topbar" style="justify-content: flex-end;">
     <div class="topbar-right">
       <button type="button" class="icon-btn" id="voice-btn" aria-label="Голосовой отсчёт вкл/выкл" title="Голосовой отсчёт">🗣️</button>
       <button type="button" class="icon-btn" id="tone-btn" aria-label="Звук волны" title="Нота дня">🎵</button>
@@ -262,10 +336,14 @@
   </div>
   <h1>🌊 Волна движения</h1>
   <p class="ex-title" id="ex-title" hidden></p>
-  <p class="sub" id="sub"></p>
+  <p class="sub" id="sub" hidden></p>
   <div class="controls">
     <button type="button" class="ctrl" id="btn-pause" hidden>⏸ Пауза</button>
-    <button type="button" class="ctrl" id="btn-manual" hidden>👆 Свой темп · волна</button>
+    <div class="speed-bar" id="speed-wrap" hidden>
+      <button type="button" class="speed-step" id="speed-minus" aria-label="Медленнее">−</button>
+      <input type="range" id="speed-slider" min="0.6" max="1.6" step="0.1" value="1" aria-label="Скорость волны" />
+      <button type="button" class="speed-step" id="speed-plus" aria-label="Быстрее">+</button>
+    </div>
   </div>
 
   <div class="ocean idle" id="ocean" role="button" tabindex="0" aria-label="Волна движения">
@@ -295,9 +373,11 @@
         <path class="w-crest" d="M0,148 C130,118 250,138 400,122 S580,108 800,125 L800,138 L0,138 Z"/>
       </svg>
     </div>
-    <p class="phase-label" id="caption">Приготовься к приливу</p>
+    <div class="phase-label">
+      <div id="caption">Приготовься</div>
+      <div id="counter" style="font-size: clamp(2.1rem, 9.5vw, 2.9rem); font-style: normal; color: #fff; margin-top: 8px; letter-spacing: 0.04em; text-shadow: 0 2px 18px #000d, 0 0 28px var(--wave-glow);"></div>
+    </div>
   </div>
-  <p class="count" id="counter"></p>
 
   <script>
     const tg = window.Telegram && window.Telegram.WebApp;
@@ -336,10 +416,14 @@
     document.documentElement.style.setProperty("--wave-deep", darkenHex(wave, 0.52));
     document.documentElement.style.setProperty("--wave-glow", wave + "88");
 
-    const ORDINAL = ["", "Один", "Два", "Три", "Четыре", "Пять", "Шесть", "Семь", "Восемь", "Девять", "Десять"];
+    const ORDINAL = ["", "Раз", "Два", "Три", "Четыре", "Пять", "Шесть", "Семь", "Восемь", "Девять", "Десять"];
 
-    const inhaleMs = Math.round(2200 + pulse * 120);
-    const exhaleMs = Math.round(2800 + pulse * 140);
+    const baseInhaleMs = Math.round(2200 + pulse * 120);
+    const baseExhaleMs = Math.round(2800 + pulse * 140);
+    let speedMul = parseFloat(localStorage.getItem("mx_move_speed") || "1") || 1;
+    speedMul = Math.max(0.6, Math.min(1.6, speedMul));
+    const getInhaleMs = () => Math.round(baseInhaleMs / speedMul);
+    const getExhaleMs = () => Math.round(baseExhaleMs / speedMul);
 
     const ocean = document.getElementById("ocean");
     const cap = document.getElementById("caption");
@@ -347,11 +431,12 @@
     const counterEl = document.getElementById("counter");
     const subEl = document.getElementById("sub");
     const btnPause = document.getElementById("btn-pause");
-    const btnManual = document.getElementById("btn-manual");
+    const speedWrap = document.getElementById("speed-wrap");
+    const speedSlider = document.getElementById("speed-slider");
+    if (speedSlider) speedSlider.value = String(speedMul);
 
-    let toneOn = true, voiceOn = false, running = false, paused = false, manualMode = false;
-    let voiceGender = localStorage.getItem("mx_move_voice_gender") || "female";
-    if (voiceGender !== "male" && voiceGender !== "female") voiceGender = "female";
+    let toneOn = true, voiceOn = true, running = false, paused = false, manualMode = false;
+    let voiceGender = "male";
     let audioCtx = null, master = null, drone = null;
     let rep = 0, elapsed = 0, tickTimer = null, phaseTimer = null;
     const ruVoicePick = { female: null, male: null, loaded: false };
@@ -418,7 +503,7 @@
     function updateVoiceKindButton() {
       const label = document.getElementById("voice-kind-label");
       if (!label) return;
-      label.textContent = voiceGender === "male" ? "👨 Он" : "👩 Она";
+      label.textContent = voiceGender === "male" ? "👨" : "👩";
     }
     updateVoiceKindButton();
 
@@ -523,11 +608,12 @@
     function say(text, force) {
       if (!force && !voiceOn) return;
       if (!window.speechSynthesis) return;
+      const isStretch = /^и+$/i.test(String(text || "").trim());
       const u = new SpeechSynthesisUtterance(text);
       u.lang = "ru-RU";
       const voice = activeVoice();
       if (voice) u.voice = voice;
-      u.rate = voiceGender === "male" ? 0.8 : 0.84;
+      u.rate = isStretch ? 0.62 : (voiceGender === "male" ? 0.82 : 0.84);
       u.pitch = voiceGender === "male" ? 0.9 : 1.04;
       u.volume = 0.92;
       speechSynthesis.cancel();
@@ -535,7 +621,7 @@
     }
 
     function previewVoice() {
-      say("Один… плавный возврат", true);
+      say("Раз", true);
     }
 
     function repOrdinal(n) {
@@ -562,14 +648,14 @@
       ensureAudio();
       if (!drone) startDrone();
       onPhase("Движение", true);
-      if (voiceOn) say(repOrdinal(rep + 1) + "… движение");
+      if (voiceOn) say(repOrdinal(rep + 1));
       setTimeout(() => {
         if (!running) return;
         rep += 1;
-        counterEl.textContent = "Повтор " + rep + " из " + maxReps;
+        counterEl.textContent = rep + " / " + maxReps;
         updateRepFill();
         onPhase("Возврат", false);
-        if (voiceOn) say(repOrdinal(rep) + "… плавный возврат");
+        if (voiceOn) say("И...");
         if (rep >= maxReps) {
           hapticSuccess();
           finishSession(rep);
@@ -596,22 +682,24 @@
       rep = 0;
       updateRepFill();
       startDrone();
+      counterEl.textContent = "1 / " + maxReps;
       onPhase("Движение", true);
-      if (voiceOn) say("Начинаем… " + repOrdinal(1) + "… движение");
+      if (voiceOn) say(repOrdinal(1));
       while (running && rep < maxReps && !manualMode) {
-        await wait(inhaleMs);
+        await wait(getInhaleMs());
         if (!running || paused) continue;
         onPhase("Возврат", false);
-        if (voiceOn) say(repOrdinal(rep + 1) + "… плавный возврат");
-        await wait(exhaleMs);
+        if (voiceOn) say("Иии...");
+        await wait(getExhaleMs());
         if (!running) break;
         rep += 1;
-        counterEl.textContent = "Повтор " + rep + " из " + maxReps;
+        counterEl.textContent = rep + " / " + maxReps;
         updateRepFill();
         hapticLight();
         if (rep >= maxReps) break;
+        counterEl.textContent = (rep + 1) + " / " + maxReps;
         onPhase("Движение", true);
-        if (voiceOn) say(repOrdinal(rep + 1) + "… движение");
+        if (voiceOn) say(repOrdinal(rep + 1));
       }
       if (running && rep >= maxReps) finishSession(rep);
     }
@@ -672,8 +760,21 @@
 
     function showSessionControls() {
       btnPause.hidden = false;
-      if (mode === "reps") btnManual.hidden = false;
+      if (mode === "reps" && speedWrap) speedWrap.hidden = false;
     }
+    function applySpeed(nextVal) {
+      speedMul = Math.max(0.6, Math.min(1.6, Math.round(nextVal * 10) / 10));
+      if (speedSlider) speedSlider.value = String(speedMul);
+      localStorage.setItem("mx_move_speed", String(speedMul));
+      hapticLight();
+    }
+    if (speedSlider) {
+      speedSlider.addEventListener("input", () => applySpeed(parseFloat(speedSlider.value) || 1));
+    }
+    const speedMinus = document.getElementById("speed-minus");
+    const speedPlus = document.getElementById("speed-plus");
+    if (speedMinus) speedMinus.onclick = () => applySpeed(speedMul - 0.1);
+    if (speedPlus) speedPlus.onclick = () => applySpeed(speedMul + 0.1);
 
     document.getElementById("btn-start").onclick = () => {
       document.getElementById("start-overlay").classList.add("hidden");
@@ -705,18 +806,11 @@
       else if (running) startDrone();
     };
 
-    document.getElementById("voice-kind-btn").onclick = () => {
-      voiceGender = voiceGender === "female" ? "male" : "female";
-      localStorage.setItem("mx_move_voice_gender", voiceGender);
-      updateVoiceKindButton();
-      hapticLight();
-      previewVoice();
-    };
-
     document.getElementById("voice-btn").onclick = () => {
       voiceOn = !voiceOn;
       document.getElementById("voice-btn").classList.toggle("off", !voiceOn);
-      if (voiceOn) say("Голосовой отсчёт включён", true);
+      if (!voiceOn && window.speechSynthesis) speechSynthesis.cancel();
+      hapticLight();
     };
 
     btnPause.onclick = () => {
@@ -725,7 +819,14 @@
       document.body.classList.toggle("paused", paused);
       btnPause.textContent = paused ? "▶️ Продолжить" : "⏸ Пауза";
       btnPause.classList.toggle("on", paused);
-      if (paused) hapticLight();
+      if (audioCtx) {
+        if (paused && audioCtx.state === "running") audioCtx.suspend();
+        else if (!paused && toneOn && audioCtx.state === "suspended") audioCtx.resume();
+      }
+      if (paused) {
+        if (window.speechSynthesis) speechSynthesis.cancel();
+        hapticLight();
+      }
     };
 
     btnManual.onclick = () => {
