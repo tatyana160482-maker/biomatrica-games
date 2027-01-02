@@ -7,50 +7,109 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="wave_shapes.js"></script>
   <style>
+
+
     :root {
       --wave: #00A86B;
-      --wave-soft: rgba(0, 168, 107, 0.22);
-      --bg: var(--tg-theme-bg-color, #f4f6f8);
-      --text: var(--tg-theme-text-color, #1a1a1a);
-      --hint: var(--tg-theme-hint-color, #6b7280);
+      --wave-soft: rgba(0, 168, 107, 0.26);
+      --bg: #070b14;
+      --text: #f0f3f6;
+      --hint: #9aa4b2;
       --btn: var(--tg-theme-button-color, #00A86B);
       --btn-text: var(--tg-theme-button-text-color, #fff);
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); padding: 10px 12px 20px; }
-    h1 { font-size: 1.05rem; text-align: center; margin: 0 0 8px; }
-    .tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
-    .tabs button { flex: 1 1 45%; border: none; border-radius: 10px; padding: 8px 4px; font-size: 0.66rem; background: var(--wave-soft); }
-    .tabs button.active { background: var(--wave); color: var(--btn-text); font-weight: 600; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(ellipse at 50% 0%, #101b33 0%, #070b14 75%);
+      color: var(--text);
+      padding: 12px 12px 22px;
+    }
+    h1 { font-size: 1.08rem; text-align: center; margin: 0 0 8px; letter-spacing: 0.02em; }
+    .tabs { display: flex; gap: 6px; max-width: 420px; margin: 0 auto 10px; }
+    .tabs button {
+      flex: 1;
+      border: 1px solid #ffffff1c;
+      border-radius: 999px;
+      padding: 8px 6px;
+      font-size: 0.76rem;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .tabs button.active {
+      background: var(--wave);
+      border-color: #ffe56688;
+      color: var(--btn-text);
+      font-weight: 700;
+      box-shadow: 0 0 18px var(--wave-soft);
+    }
     .panel { display: none; position: relative; }
     .panel.active { display: block; }
-    .hint { font-size: 0.76rem; color: var(--hint); text-align: center; margin: 6px 0; line-height: 1.35; }
-    .banner { text-align: center; font-weight: 600; font-size: 0.82rem; margin-bottom: 6px; }
-    canvas.game { display: block; width: 100%; max-width: 420px; margin: 0 auto; border-radius: 14px; background: var(--wave-soft); touch-action: none; }
+    .banner {
+      text-align: center;
+      font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+      font-style: italic;
+      font-weight: 600;
+      font-size: 0.92rem;
+      color: #ffe566;
+      text-shadow: 0 0 12px rgba(255, 215, 0, 0.55);
+      margin-bottom: 8px;
+    }
+    canvas.game {
+      display: block;
+      width: 100%;
+      max-width: 420px;
+      margin: 0 auto;
+      border-radius: 22px;
+      background: radial-gradient(ellipse at 50% 35%, var(--wave-soft) 0%, rgba(13, 19, 34, 0.85) 85%);
+      box-shadow: 0 0 32px var(--wave-soft), inset 0 0 24px rgba(0, 0, 0, 0.45);
+      touch-action: none;
+    }
     canvas#tetris-canvas {
       width: min(220px, 94vw);
       max-width: 220px;
       height: auto;
-      background: linear-gradient(180deg, var(--wave-soft) 0%, #f8faf9 72%, var(--wave-soft) 100%);
+      background: radial-gradient(ellipse at 50% 45%, var(--wave-soft) 0%, #0b1120 90%);
     }
-    .score { text-align: center; font-size: 0.82rem; margin: 6px 0; }
-    .tetris-controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; max-width: 420px; margin: 8px auto; }
-    .tetris-controls button { border: none; border-radius: 11px; padding: 11px 4px; font-size: 1rem; background: var(--wave-soft); }
-    .tetris-controls .wide { grid-column: span 2; font-size: 0.82rem; font-weight: 600; }
+    .score { text-align: center; font-size: 0.86rem; font-weight: 600; color: #ffe566; margin: 8px 0; }
+    .tetris-controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 240px; margin: 8px auto; }
+    .tetris-controls button {
+      border: 1px solid #ffffff22;
+      border-radius: 12px;
+      padding: 11px 4px;
+      font-size: 1rem;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      cursor: pointer;
+    }
     .overlay {
       position: absolute;
       inset: 0;
-      background: #0009;
+      background: #000b;
+      backdrop-filter: blur(4px);
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 12px;
       z-index: 10;
-      border-radius: 14px;
+      border-radius: 22px;
     }
     .overlay.full { position: fixed; inset: 0; border-radius: 0; z-index: 40; }
     .overlay.hidden { display: none; }
-    .card { background: var(--bg); border-radius: 16px; padding: 18px 14px; max-width: 320px; text-align: center; line-height: 1.4; font-size: 0.88rem; }
+    .card {
+      background: #0e1422;
+      border: 1px solid #ffffff1c;
+      border-radius: 18px;
+      padding: 20px 16px;
+      max-width: 330px;
+      text-align: center;
+      line-height: 1.45;
+      font-size: 0.9rem;
+      color: var(--text);
+    }
     .preview { width: 88px; height: 88px; margin: 0 auto 12px; border-radius: 50%; background: radial-gradient(circle at 28% 22%, #fffe, var(--wave)); box-shadow: 0 0 28px var(--wave-soft); animation: bob 2.4s ease-in-out infinite; }
     @keyframes bob { 50% { transform: scale(1.06); } }
     .card button { width: 100%; border: none; border-radius: 12px; padding: 11px; margin-top: 8px; font-weight: 600; cursor: pointer; }
@@ -422,8 +481,9 @@
         }
 
 
-        const hitBowlY = d.y + d.r * 0.5 >= BOWL_TOP + 6 && d.y - d.r * 0.5 <= dCanvas.height - 6;
-        const hitBowlX = Math.abs(d.x - catcherX) <= BOWL_HALF_W + d.r * 0.45;
+        const pad = dropsFree ? 4 : 10;
+        const hitBowlY = d.y + d.r >= BOWL_TOP - pad && d.y <= dCanvas.height - 4;
+        const hitBowlX = Math.abs(d.x - catcherX) <= BOWL_HALF_W + d.r + pad;
 
         if (hitBowlY && hitBowlX) {
           if (d.good) {
@@ -455,21 +515,19 @@
           drops.splice(i, 1);
           continue;
         }
-
-
-
       }
+
       dCtx.textAlign = "center";
       if (dropsFree) {
-        dCtx.fillStyle = "#1a1a1a";
+        dCtx.fillStyle = "#ffe566";
         dCtx.font = "bold 28px system-ui, sans-serif";
-        dCtx.fillText(String(dropsHud), dCanvas.width / 2, 32);
+        dCtx.fillText(String(dropsHud), dCanvas.width / 2, 34);
       } else {
-        dCtx.fillStyle = "#1a1a1a";
+        dCtx.fillStyle = "#ffffff";
         dCtx.font = "bold 28px system-ui, sans-serif";
-        dCtx.fillText(String(Math.ceil(dropsTime)), dCanvas.width / 2, 32);
-        dCtx.font = "bold 14px system-ui, sans-serif";
-        dCtx.fillStyle = "#555";
+        dCtx.fillText(String(Math.ceil(dropsTime)), dCanvas.width / 2, 34);
+        dCtx.font = "bold 13px system-ui, sans-serif";
+        dCtx.fillStyle = "#ffe566cc";
         dCtx.fillText("сек", dCanvas.width / 2, 52);
       }
       requestAnimationFrame(dropsLoop);
@@ -483,12 +541,21 @@
       dropsLastGoodSpawnMs = 0;
       dropsRushMul = 1;
       dropsScoreEl.textContent = dropsTime + " сек";
-      dCanvas.onpointermove = (e) => {
+      function moveCatcher(clientX) {
         const r = dCanvas.getBoundingClientRect();
-        catcherX = (e.clientX - r.left) * (dCanvas.width / r.width);
+        const scale = dCanvas.width / (r.width || 1);
+        catcherX = Math.max(BOWL_HALF_W + 6, Math.min(dCanvas.width - BOWL_HALF_W - 6, (clientX - r.left) * scale));
+      }
+      dCanvas.onpointerdown = (e) => {
+        try { dCanvas.setPointerCapture(e.pointerId); } catch (err) {}
+        moveCatcher(e.clientX);
+      };
+      dCanvas.onpointermove = (e) => {
+        if (dropsActive) moveCatcher(e.clientX);
       };
 
-
+      dropsLastGoodSpawnMs = performance.now();
+      trySpawnDrop();
 
       dropsTimer = setInterval(() => {
         if (dropsFree) return;
@@ -504,7 +571,7 @@
       dropsActive = false;
       openChoice(
         "✨ Цвет дня успешно пойман! Ты умничка! Можешь завершить или продолжить игру (счёт сохранится).",
-        () => closeFinal("drops", dropsHud, "🌿 ИИва: отличная охота! Глаза отдохнули.", "Твой лучший результат"),
+        () => closeFinal("drops", Math.max(dropsHud, waveScore), "🌿 ИИва: отличная охота! Глаза отдохнули.", "Твой лучший результат"),
         () => {
           dropsFree = true;
           dropsActive = true;
@@ -522,7 +589,7 @@
 
     function endDropsFinal() {
       dropsActive = false;
-      closeFinal("drops", dropsHud, "🌿 ИИва: цель достигнута — цвет дня живёт в тебе.", "Твой лучший результат");
+      closeFinal("drops", Math.max(dropsHud, waveScore), "🌿 ИИва: цель достигнута — цвет дня живёт в тебе.", "Твой лучший результат");
     }
 
     document.getElementById("bubbles-banner").textContent = "Лопай только " + em + " " + (FACE[colorKey] || waveName);
@@ -623,15 +690,15 @@
       bubbles = bubbles.filter((b) => !b.expired || b.pop < 1.05);
       bCtx.textAlign = "center";
       if (bFree) {
-        bCtx.fillStyle = "#1a1a1a";
+        bCtx.fillStyle = "#ffe566";
         bCtx.font = "bold 28px system-ui, sans-serif";
-        bCtx.fillText(String(bHud), bCanvas.width / 2, 32);
+        bCtx.fillText(String(bHud), bCanvas.width / 2, 34);
       } else {
-        bCtx.fillStyle = "#1a1a1a";
+        bCtx.fillStyle = "#ffffff";
         bCtx.font = "bold 28px system-ui, sans-serif";
-        bCtx.fillText(String(Math.ceil(bTime)), bCanvas.width / 2, 32);
-        bCtx.font = "bold 14px system-ui, sans-serif";
-        bCtx.fillStyle = "#555";
+        bCtx.fillText(String(Math.ceil(bTime)), bCanvas.width / 2, 34);
+        bCtx.font = "bold 13px system-ui, sans-serif";
+        bCtx.fillStyle = "#ffe566cc";
         bCtx.fillText("сек", bCanvas.width / 2, 52);
       }
       requestAnimationFrame(bubblesLoop);
@@ -646,9 +713,11 @@
           if (!b.pop) {
             b.pop = 0.05;
             haptic(); playChime();
+            bHud++;
             if (bFree) {
-              bHud++;
               bScore.textContent = "Счёт: " + bHud + " · " + bubbleHeartsLine();
+            } else {
+              bScore.textContent = Math.max(0, bTime) + " сек · Лопнуто: " + bHud;
             }
           }
         } else {
@@ -792,18 +861,24 @@
     }
 
     function drawTetBlock(px, py, isWave) {
+      tCtx.save();
       if (isWave) {
+        tCtx.globalAlpha = 0.58;
         tCtx.fillStyle = wave;
         tCtx.shadowColor = wave;
-        tCtx.shadowBlur = 6;
+        tCtx.shadowBlur = 10;
+        tCtx.fillRect(px + 1.5, py + 1.5, BS - 3, BS - 3);
+        tCtx.globalAlpha = 0.9;
+        tCtx.strokeStyle = "#ffe566";
+        tCtx.lineWidth = 1.4;
+        tCtx.strokeRect(px + 1.5, py + 1.5, BS - 3, BS - 3);
       } else {
         tCtx.fillStyle = "#f4f6ff";
-        tCtx.shadowBlur = 0;
+        tCtx.fillRect(px + 1, py + 1, BS - 2, BS - 2);
+        tCtx.strokeStyle = "#d4af37aa";
+        tCtx.strokeRect(px + 1, py + 1, BS - 2, BS - 2);
       }
-      tCtx.fillRect(px + 1, py + 1, BS - 2, BS - 2);
-      tCtx.shadowBlur = 0;
-      tCtx.strokeStyle = isWave ? "#ffd700" : "#d4af37aa";
-      tCtx.strokeRect(px + 1, py + 1, BS - 2, BS - 2);
+      tCtx.restore();
     }
     const SHAPES = [[[1,1,1,1]],[[1,1],[1,1]],[[0,1,0],[1,1,1]],[[1,0,0],[1,1,1]],[[0,0,1],[1,1,1]],[[0,1,1],[1,1,0]],[[1,1,0],[0,1,1]]];
     let board, piece, lines = 0, tetScore = 0, tetTimer = 90, tetActive = false, tetFree = false, tetFallIv = null, tetClockIv = null, pieceNum = 0;
@@ -843,38 +918,51 @@
     }
 
     function mergeWaveClear() {
-      const rows = new Set();
       const isWave = piece.wave;
-      for (let y = 0; y < piece.shape.length; y++) {
-        for (let x = 0; x < piece.shape[y].length; x++) {
-          if (!piece.shape[y][x]) continue;
-          const ny = piece.y + y;
-          if (ny >= 0) board[ny][piece.x + x] = { wave: isWave };
-          rows.add(ny);
-        }
-      }
       if (isWave) {
-        let waveCleared = 0;
-        [...rows].filter((r) => r >= 0).sort((a, b) => b - a).forEach((row) => {
-          if (!board[row].every((c) => c)) return;
-          board.splice(row, 1);
-          board.unshift(Array(COLS).fill(null));
-          lines++;
-          waveCleared++;
-          playChime();
-        });
-        tetScore += waveCleared;
-        if (waveCleared) haptic();
-      } else {
-        for (let y = ROWS - 1; y >= 0; y--) {
-          if (board[y].every((c) => c)) {
-            board.splice(y, 1);
-            board.unshift(Array(COLS).fill(null));
-            lines++;
-            y++;
-            playChime();
+        // Собираем все блоки фигурки снизу вверх и опускаем каждый в самую нижнюю пустую клетку столбца
+        const cells = [];
+        for (let y = 0; y < piece.shape.length; y++) {
+          for (let x = 0; x < piece.shape[y].length; x++) {
+            if (piece.shape[y][x]) cells.push({ col: piece.x + x, row: piece.y + y });
           }
         }
+        cells.sort((a, b) => b.row - a.row);
+        cells.forEach(({ col, row }) => {
+          if (col < 0 || col >= COLS) return;
+          let targetRow = Math.max(0, row);
+          while (targetRow + 1 < ROWS && !board[targetRow + 1][col]) {
+            targetRow++;
+          }
+          if (targetRow >= 0 && targetRow < ROWS && !board[targetRow][col]) {
+            board[targetRow][col] = { wave: true };
+          }
+        });
+        haptic();
+      } else {
+        for (let y = 0; y < piece.shape.length; y++) {
+          for (let x = 0; x < piece.shape[y].length; x++) {
+            if (!piece.shape[y][x]) continue;
+            const ny = piece.y + y;
+            if (ny >= 0) board[ny][piece.x + x] = { wave: false };
+          }
+        }
+      }
+
+      let clearedNow = 0;
+      for (let y = ROWS - 1; y >= 0; y--) {
+        if (board[y].every((c) => c)) {
+          board.splice(y, 1);
+          board.unshift(Array(COLS).fill(null));
+          lines++;
+          clearedNow++;
+          y++;
+        }
+      }
+      if (clearedNow > 0) {
+        tetScore += clearedNow * (isWave ? 2 : 1);
+        playChime();
+        haptic();
       }
       updateTetrisLinesHud();
       restartTetFallTimer();
