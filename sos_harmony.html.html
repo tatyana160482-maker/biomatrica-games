@@ -16,118 +16,198 @@
       --btn-text: var(--tg-theme-button-text-color, #fff);
     }
     * { box-sizing: border-box; }
+
+
     body {
       margin: 0;
       min-height: 100vh;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      background: radial-gradient(ellipse at 50% 20%, var(--wave-glow), transparent 55%), var(--bg);
+      background: radial-gradient(ellipse at 50% 0%, #101b33 0%, #070b14 70%);
       color: var(--text);
       display: flex;
       flex-direction: column;
       align-items: center;
       padding: 16px 14px 28px;
+      overflow-x: hidden;
     }
-    .topbar { width: 100%; max-width: 420px; display: flex; justify-content: flex-end; min-height: 40px; }
+    .stars {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(1.5px 1.5px at 18% 22%, #ffffffaa, transparent),
+        radial-gradient(1px 1px at 74% 16%, #ffffff88, transparent),
+        radial-gradient(1.5px 1.5px at 86% 44%, #ffe56699, transparent),
+        radial-gradient(1px 1px at 32% 68%, #ffffff77, transparent),
+        radial-gradient(1.5px 1.5px at 62% 78%, #ffffff99, transparent);
+      opacity: 0.75;
+      z-index: 0;
+    }
+    .topbar { position: relative; z-index: 10; width: 100%; max-width: 420px; display: flex; justify-content: flex-end; min-height: 40px; }
     .mute { border: none; background: transparent; font-size: 1.35rem; cursor: pointer; }
-    h1 { font-size: 1.1rem; margin: 0 0 6px; text-align: center; }
+    h1 { position: relative; z-index: 10; font-size: 1.1rem; margin: 0 0 6px; text-align: center; }
+    .cycle { position: relative; z-index: 10; font-size: 0.8rem; color: var(--hint); margin-bottom: 10px; }
+    .stage {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 420px;
+      height: min(62vh, 360px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 4px 0;
+    }
+    .aurora-wrap {
+      position: absolute;
+      top: 6px;
+      bottom: -52px;
+      left: -30vw;
+      right: -30vw;
+      overflow: visible;
+      pointer-events: none;
+      transform-origin: 50% 44%;
+      mask-image: radial-gradient(ellipse 46% 48% at 50% 44%, #000 18%, rgba(0, 0, 0, 0.55) 48%, transparent 74%);
+      -webkit-mask-image: radial-gradient(ellipse 46% 48% at 50% 44%, #000 18%, rgba(0, 0, 0, 0.55) 48%, transparent 74%);
+      transition: transform 4s cubic-bezier(0.37, 0, 0.2, 1), opacity 4s ease, filter 4s ease;
+      transform: scaleY(0.26) scaleX(0.82);
+      opacity: 0.45;
+      will-change: transform, opacity;
+    }
+    .aurora-wrap.inhale {
+      transform: scaleY(1.16) scaleX(1.08);
+      opacity: 1;
+      filter: brightness(1.28);
+      transition-duration: 4s;
+    }
+    .aurora-wrap.exhale {
+      transform: scaleY(0.22) scaleX(0.74);
+      opacity: 0.38;
+      filter: brightness(0.84);
+      transition-duration: 6s;
+    }
+    .center-block {
+      position: relative;
+      z-index: 8;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      margin-top: -12px;
+      pointer-events: none;
+      transform: scale(0.92);
+      opacity: 0.85;
+      transition: transform 4s cubic-bezier(0.37, 0, 0.2, 1), opacity 4s ease, filter 4s ease;
+      will-change: transform, opacity;
+    }
+    .center-block.inhale {
+      transform: scale(1.08);
+      opacity: 1;
+      filter: brightness(1.18);
+      transition-duration: 4s;
+    }
+    .center-block.exhale {
+      transform: scale(0.88);
+      opacity: 0.72;
+      filter: brightness(0.9);
+      transition-duration: 6s;
+    }
+    .phase-sub {
+      margin: 8px 16px 0;
+      font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+      font-style: italic;
+      font-size: clamp(0.95rem, 4.2vw, 1.12rem);
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      color: #ffe566;
+      text-shadow: 0 0 8px rgba(255, 215, 0, 0.8), 0 1px 4px rgba(0, 0, 0, 0.9);
+      transition: opacity 0.4s ease;
+    }
+    body.idle .phase-sub { opacity: 0; }
+    .curtain {
+      position: absolute;
+      inset: -20%;
+      background: repeating-linear-gradient(98deg, transparent 0%, var(--wave-glow) 8%, var(--wave) 16%, rgba(255, 229, 102, 0.28) 22%, transparent 32%);
+      filter: blur(16px);
+      mix-blend-mode: screen;
+      animation: auroraFlow1 9s ease-in-out infinite alternate;
+    }
+    .curtain.c2 {
+      background: repeating-linear-gradient(82deg, transparent 0%, rgba(127, 216, 190, 0.25) 10%, var(--wave) 19%, transparent 34%);
+      filter: blur(22px);
+      opacity: 0.8;
+      animation: auroraFlow2 12s ease-in-out infinite alternate;
+    }
+    @keyframes auroraFlow1 {
+      0% { transform: translateX(-12%) skewX(-8deg) scaleY(0.95); }
+      50% { transform: translateX(4%) skewX(5deg) scaleY(1.06); }
+      100% { transform: translateX(14%) skewX(-4deg) scaleY(0.98); }
+    }
+    @keyframes auroraFlow2 {
+      0% { transform: translateX(12%) skewX(7deg) scaleY(1.04); }
+      50% { transform: translateX(-5%) skewX(-6deg) scaleY(0.94); }
+      100% { transform: translateX(-14%) skewX(4deg) scaleY(1.02); }
+    }
     .arc-phrase {
       position: absolute;
-      inset: -14px;
-      width: calc(100% + 28px);
-      height: calc(100% + 28px);
-      z-index: 5;
+      top: 4px;
+      width: 300px;
+      height: 140px;
+      z-index: 6;
       pointer-events: none;
       overflow: visible;
     }
     .arc-phrase text {
       font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
       font-style: italic;
-      font-size: 16.5px;
+      font-size: 16px;
       font-weight: 500;
       fill: #ffe566;
-      filter: drop-shadow(0 0 8px rgba(255, 215, 0, 0.75)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8));
+      filter: drop-shadow(0 0 8px rgba(255, 215, 0, 0.75)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
       letter-spacing: 0.14em;
     }
-    .bottom-hint {
+    .aurora-caption {
+      position: relative;
+      z-index: 8;
+      margin: 0 16px;
       font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
       font-style: italic;
-      font-size: 0.92rem;
-      font-weight: 400;
-      letter-spacing: 0.08em;
-      color: var(--hint);
-      opacity: 0.72;
+      font-size: clamp(1.35rem, 6vw, 1.75rem);
+      font-weight: 700;
+      letter-spacing: 0.06em;
       text-align: center;
-      margin: 14px 0 0;
+      color: #ffe566;
+      -webkit-text-stroke: 0.5px #3d2e00;
+      paint-order: stroke fill;
+      text-shadow: 0 0 6px #070b14, 0 0 24px rgba(255, 215, 0, 0.95), 0 2px 10px rgba(0, 0, 0, 0.85);
+      line-height: 1.25;
+      pointer-events: none;
+      transition: opacity 0.6s ease;
+    }
+    body.idle .aurora-caption { opacity: 0; }
+    body:not(.idle) .aurora-caption { opacity: 1; }
+    .bottom-hint {
+      position: relative;
+      z-index: 12;
+      font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+      font-style: italic;
+      font-size: 0.94rem;
+      letter-spacing: 0.08em;
+      color: #ffe566;
+      text-shadow: 0 0 10px rgba(255, 215, 0, 0.7), 0 1px 4px rgba(0, 0, 0, 0.9);
+      opacity: 0.85;
+      text-align: center;
+      margin: 12px 0 0;
       transition: opacity 0.3s ease;
     }
     body.idle .bottom-hint { opacity: 0; }
-    .cycle { font-size: 0.78rem; color: var(--hint); margin-bottom: 12px; }
-    .stage {
-      position: relative;
-      width: min(78vw, 300px);
-      height: min(78vw, 300px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin: 8px 0;
-    }
-    .halo {
-      position: absolute;
-      inset: 0;
-      border-radius: 50%;
-      background: radial-gradient(circle, var(--wave-glow) 0%, transparent 70%);
-      filter: blur(8px);
-      animation: pulseHalo 2.8s ease-in-out infinite;
-    }
-    @keyframes pulseHalo { 0%, 100% { transform: scale(0.82); } 50% { transform: scale(1); } }
-    .breath-core {
-      position: relative;
-      z-index: 2;
-      width: 52%;
-      height: 52%;
-      container-type: size;
-      transform: scale(1);
-      transition: transform 4s cubic-bezier(0.37, 0, 0.2, 1);
-      will-change: transform;
-    }
-    .breath-core.exhale {
-      transition-duration: 6s;
-    }
-    .orb {
-      position: absolute;
-      inset: 0;
-      border-radius: 50%;
-      background: radial-gradient(circle at 32% 28%, #ffffff88, var(--wave) 45%, #00000033);
-      box-shadow: 0 0 40px var(--wave-glow);
-    }
-    .orb-caption {
-      position: absolute;
-      inset: 0;
-      z-index: 8;
-      margin: 0;
-      padding: 0 6px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
-      font-style: italic;
-      font-size: 13cqmin;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-align: center;
-      color: #ffe566;
-      -webkit-text-stroke: 0.6px #4a3800;
-      paint-order: stroke fill;
-      text-shadow:
-        0 0 3px #1a1200,
-        0 0 22px rgba(255, 215, 0, 0.95),
-        0 2px 6px rgba(0, 0, 0, 0.7);
-      line-height: 1.05;
-      pointer-events: none;
-      transition: opacity 0.2s ease;
-    }
-    body.idle .orb-caption { opacity: 0; }
-    body:not(.idle) .orb-caption { opacity: 1; }
+    @keyframes pulseHalo { 0%, 100% { transform: scale(0.92); opacity: 0.75; } 50% { transform: scale(1.04); opacity: 1; } }
+
+
+
+
+
     .overlay {
       position: fixed;
       inset: 0;
@@ -195,27 +275,27 @@
     </div>
   </div>
 
+
+
+  <div class="stars"></div>
   <div class="topbar">
     <button type="button" class="mute" id="mute-btn" aria-label="Звук">🔊</button>
   </div>
-  <h1>🕊 Шар гармонизации</h1>
+  <h1>🌌 Северное сияние · Гармонизация</h1>
   <p class="cycle" id="cycle"></p>
   <div class="stage">
-    <div class="halo" id="halo"></div>
-    <svg class="arc-phrase" viewBox="0 0 300 300" aria-hidden="true">
-      <defs>
-        <path id="top-arc" d="M 28,150 A 122,122 0 1,1 272,150" />
-      </defs>
-      <text>
-        <textPath id="phase" href="#top-arc" startOffset="50%" text-anchor="middle"></textPath>
-      </text>
-    </svg>
-    <div class="breath-core" id="breath-core">
-      <div class="orb" id="orb"></div>
-      <span class="orb-caption" id="word" aria-live="polite">Я в безопасности</span>
+    <div class="aurora-wrap" id="aurora-wrap">
+      <div class="curtain c1"></div>
+      <div class="curtain c2"></div>
+    </div>
+    <div class="center-block">
+      <div class="aurora-caption" id="word" aria-live="polite">Я в безопасности</div>
+      <div class="phase-sub" id="phase"></div>
     </div>
   </div>
-  <p class="bottom-hint">Дыши в такт со мной</p>
+  <p class="bottom-hint">Дыши в такт сиянию</p>
+
+
 
   <script>
     const tg = window.Telegram && window.Telegram.WebApp;
@@ -263,10 +343,12 @@
       return best;
     }
 
-    const breathCore = document.getElementById("breath-core");
-    const orb = document.getElementById("orb");
-    const halo = document.getElementById("halo");
+    const auroraWrap = document.getElementById("aurora-wrap");
+    const centerBlock = document.querySelector(".center-block");
     const phaseEl = document.getElementById("phase");
+    function haptic() {
+      try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred("soft"); } catch (e) {}
+    }
     const cycleEl = document.getElementById("cycle");
     const wordEl = document.getElementById("word");
 
@@ -328,16 +410,8 @@
       } catch (e) {}
     }
 
-    const BREATH_IN = 1.08;
-    const BREATH_OUT = 0.62;
-    function setBreathScale(mult, exhalePhase) {
-      breathCore.style.transform = "scale(" + Number(mult).toFixed(3) + ")";
-      breathCore.classList.toggle("exhale", !!exhalePhase);
-    }
-    function breathLabel(text) {
-      wordEl.textContent = text;
-      wordEl.style.opacity = "1";
-    }
+
+
     const SOS_PHRASES = [
       { f: "Я в безопасности", m: "Я в безопасности" },
       { f: "Я спокойна и устойчива", m: "Я спокоен и устойчив" },
@@ -356,24 +430,35 @@
 
     function inhale() {
       document.body.classList.remove("idle");
-      setBreathScale(BREATH_IN, false);
-      halo.style.transform = "scale(1.05)";
+      auroraWrap.classList.remove("exhale");
+      auroraWrap.classList.add("inhale");
+      if (centerBlock) {
+        centerBlock.classList.remove("exhale");
+        centerBlock.classList.add("inhale");
+      }
+      haptic();
       const item = SOS_PHRASES[phraseIdx % SOS_PHRASES.length];
       phraseIdx += 1;
-      breathLabel(item[gender]);
+      wordEl.textContent = item[gender];
       phaseEl.textContent = "Вдыхаю спокойствие и свет...";
       setDrone(1);
     }
 
     function exhale() {
-      setBreathScale(BREATH_OUT, true);
-      halo.style.transform = "scale(0.88)";
-      breathLabel("Выдох");
+      auroraWrap.classList.remove("inhale");
+      auroraWrap.classList.add("exhale");
+      if (centerBlock) {
+        centerBlock.classList.remove("inhale");
+        centerBlock.classList.add("exhale");
+      }
+      haptic();
+      wordEl.textContent = "Выдох";
       phaseEl.textContent = (powerWord && scene === "powerword")
         ? powerWord
         : "Отпускаю всё лишнее...";
       setDrone(0.15);
     }
+
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
     function showChoice(text) {
